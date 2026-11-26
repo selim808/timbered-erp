@@ -39,6 +39,10 @@ interface Round {
   FixedCost_Value: number; FixedCost_Percent: number;
   Logistics_Value: number; Logistics_Percent: number;
   Others_Value: number;    Others_Percent: number;
+  Admin_Value?: number;        Admin_Percent?: number;
+  FinanceCosts_Value?: number; FinanceCosts_Percent?: number;
+  Losses_Value?: number;       Losses_Percent?: number;
+  Assets_Value?: number;       Assets_Percent?: number;
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────
@@ -68,6 +72,10 @@ function aggregateAll(data: Round[]): Round {
   const fix  = sumKey(data, 'FixedCost_Value');
   const log  = sumKey(data, 'Logistics_Value');
   const oth  = sumKey(data, 'Others_Value');
+  const adm  = sumKey(data, 'Admin_Value');
+  const finc = sumKey(data, 'FinanceCosts_Value');
+  const loss = sumKey(data, 'Losses_Value');
+  const ast  = sumKey(data, 'Assets_Value');
   return {
     Round: 'All', Start_Date: data[0]?.Start_Date ?? null,
     Start_Order: data[0]?.Start_Order ?? null,
@@ -90,6 +98,10 @@ function aggregateAll(data: Round[]): Round {
     FixedCost_Value: fix,  FixedCost_Percent: fix / totalExp,
     Logistics_Value: log,  Logistics_Percent: log / totalExp,
     Others_Value: oth,     Others_Percent: oth  / totalExp,
+    Admin_Value: adm,         Admin_Percent: adm / totalExp,
+    FinanceCosts_Value: finc, FinanceCosts_Percent: finc / totalExp,
+    Losses_Value: loss,       Losses_Percent: loss / totalExp,
+    Assets_Value: ast,        Assets_Percent: ast / totalExp,
   };
 }
 
@@ -100,6 +112,7 @@ const C = {
   badMuted: '#eeb3ac',
   cogs: '#e67e22', marketing: '#3498db', fixed: '#9b59b6',
   logistics: '#f1c40f', others: '#95a5a6',
+  admin: '#16a085', financeCosts: '#34495e', losses: '#c0392b', assets: '#8d6e63',
 };
 
 /**
@@ -112,7 +125,11 @@ const EXPENSE_PLANS: Record<string, Partial<Record<PctBase, number>>> = {
   Marketing: { net: 15 },
   Fixed:     { net: 10 },
   Logistics: { cash: 10 },
-  Others:    { net: 4 },
+  // The old 4% "Others" plan, split across the four groups it became.
+  Admin:           { net: 2 },
+  'Finance costs': { net: 0.5 },
+  Losses:          { net: 0.5 },
+  Assets:          { net: 1 },
 };
 
 /**
@@ -279,7 +296,10 @@ export default function FinanceSection() {
     { label: 'Marketing', color: C.marketing, val: d.MRK_Value        || 0, base: 'gross' },
     { label: 'Fixed',     color: C.fixed,     val: d.FixedCost_Value  || 0, base: 'net'   },
     { label: 'Logistics', color: C.logistics, val: d.Logistics_Value  || 0, base: 'cash'  },
-    { label: 'Others',    color: C.others,    val: d.Others_Value     || 0, base: 'net'   },
+    { label: 'Admin',         color: C.admin,        val: d.Admin_Value        || 0, base: 'net' },
+    { label: 'Finance costs', color: C.financeCosts, val: d.FinanceCosts_Value || 0, base: 'net' },
+    { label: 'Losses',        color: C.losses,       val: d.Losses_Value       || 0, base: 'net' },
+    { label: 'Assets',        color: C.assets,       val: d.Assets_Value       || 0, base: 'net' },
   ] as { label: string; color: string; val: number; base: PctBase }[]).map(r => ({
     ...r,
     pctCash:  pct(r.val, cashIn),
