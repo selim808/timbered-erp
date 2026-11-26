@@ -13,6 +13,8 @@ ChartJS.register(BarElement, CategoryScale, LinearScale, Tooltip, ChartDataLabel
 // ─── Types ───────────────────────────────────────────────────────
 interface Round {
   Round: string;
+  /** The sheet's own all-rounds total row (used for "All Rounds" when present). */
+  isTotal?: boolean;
   Start_Date: string | null;
   Start_Order: string | number | null;
   End_Order: string | number | null;
@@ -221,7 +223,7 @@ export default function FinanceSection() {
       .then((data: Round[] | { error: string }) => {
         if (!Array.isArray(data)) throw new Error((data as { error: string }).error);
         setRounds(data);
-        setSelected(data[data.length - 1]?.Round ?? '__all__');
+        setSelected(data.filter(r => !r.isTotal).at(-1)?.Round ?? '__all__');
         setLoadState('done');
       })
       .catch((e: Error) => { setErrMsg(e.message); setLoadState('error'); });
@@ -229,9 +231,11 @@ export default function FinanceSection() {
 
   const d = useMemo<Round | null>(() => {
     if (!rounds.length) return null;
-    return selected === '__all__'
-      ? aggregateAll(rounds)
-      : (rounds.find(r => r.Round === selected) ?? null);
+    if (selected === '__all__') {
+      // The sheet's own total row when it has one; otherwise add the rounds up.
+      return rounds.find(r => r.isTotal) ?? aggregateAll(rounds.filter(r => !r.isTotal));
+    }
+    return rounds.find(r => r.Round === selected) ?? null;
   }, [rounds, selected]);
 
   if (loadState === 'loading') return <LoadingDots label="Loading finance" />;
@@ -389,7 +393,7 @@ export default function FinanceSection() {
                 }}
               >
                 <option value="__all__">All Rounds</option>
-                {rounds.map(r => <option key={r.Round} value={r.Round}>{r.Round}</option>)}
+                {rounds.filter(r => !r.isTotal).map(r => <option key={r.Round} value={r.Round}>{r.Round}</option>)}
               </select>
             </div>
             {[

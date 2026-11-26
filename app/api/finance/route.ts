@@ -2,6 +2,14 @@ import { NextResponse } from 'next/server';
 
 interface Round {
   Round: string;
+  Round_Status: string;
+  /** The sheet's own all-rounds total row. */
+  isTotal: boolean;
+  End_Date: string | null;
+  Admin_Value: number;        Admin_Percent: number;
+  FinanceCosts_Value: number; FinanceCosts_Percent: number;
+  Losses_Value: number;       Losses_Percent: number;
+  Assets_Value: number;       Assets_Percent: number;
   Start_Date: string | null;
   Start_Order: string | number | null;
   End_Order: string | number | null;
@@ -48,7 +56,7 @@ function gvizDate(v: unknown): string | null {
 }
 
 async function fetchRounds(): Promise<Round[]> {
-  const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json&gid=${SHEET_GID}&sheet=Rounds_DB`;
+  const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json&gid=${SHEET_GID}&sheet=Rounds_DB&headers=1`;
   const res = await fetch(url, { next: { revalidate: 300 } });
   const text = await res.text();
 
@@ -58,41 +66,63 @@ async function fetchRounds(): Promise<Round[]> {
   if (start < 0 || end < 0) throw new Error('Unexpected sheet response');
   const json = JSON.parse(text.slice(start, end + 1));
 
+  // Columns are found by their heading, so adding or moving columns in the
+  // sheet doesn't shift the numbers.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const cols: any[] = json?.table?.cols ?? [];
+  const idx = new Map<string, number>();
+  cols.forEach((c, i) => { const label = String(c?.label ?? '').trim(); if (label) idx.set(label.toLowerCase(), i); });
+  if (!idx.has('round')) throw new Error('Rounds_DB has no "Round" heading');
+
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const rows: any[] = json?.table?.rows ?? [];
   return rows
     .map((r): Round | null => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const c: any[] = r?.c ?? [];
-      const v = (i: number) => c[i]?.v ?? null;
-      const round = v(0);
+      const raw = (name: string) => { const i = idx.get(name.toLowerCase()); return i === undefined ? null : c[i]?.v ?? null; };
+      const n = (name: string) => num(raw(name));
+      const round = raw('Round');
       if (!round) return null;
+      const status = String(raw('Round_Status') ?? '');
+      // Admin, finance costs, losses and assets have their own columns now;
+      // the Finance section still shows them together as "Others".
+      const others = ['Admin', 'FinanceCosts', 'Losses', 'Assets'];
+      const othersValue = others.reduce((t, k) => t + n(`${k}_Value`), 0) || n('Others_Value');
+      const othersPercent = others.reduce((t, k) => t + n(`${k}_Percent`), 0) || n('Others_Percent');
       return {
         Round: String(round),
-        Start_Date: gvizDate(v(2)),
-        Start_Order: v(3),
-        End_Order: v(4),
-        Duration: num(v(6)),
-        Total_Orders_No: num(v(7)),
-        Total_Orders_Value: num(v(8)),
-        Completed_No: num(v(9)),
-        Completed_Value: num(v(10)),
-        Processing_No: num(v(13)),
-        Processing_Value: num(v(14)),
-        Cancelled_No: num(v(16)),
-        Cancelled_Value: num(v(17)),
-        Expenses: num(v(19)),
-        COGS_Value: num(v(21)),      COGS_Percent: num(v(22)),
-        MRK_Value: num(v(23)),       MRK_Percent: num(v(24)),
-        FixedCost_Value: num(v(25)), FixedCost_Percent: num(v(26)),
-        Logistics_Value: num(v(27)), Logistics_Percent: num(v(28)),
-        Others_Value: num(v(29)),    Others_Percent: num(v(30)),
-        CashIn_Value: num(v(31)),
-        CashIn_No: num(v(32)),
-        Cash_Minus_Com_No: num(v(33)),
-        Cash_Minus_Com_Value: num(v(34)),
-        Orders_Ceiling: num(v(36)),
-        Ceiling_Gap: num(v(37)),
+        Round_Status: status,
+        isTotal: /^all rounds?$/i.test(String(round).trim()) || /^continuous$/i.test(status),
+        Start_Date: gvizDate(raw('Start_Date')),
+        End_Date: gvizDate(raw('End_Date')),
+        Start_Order: raw('Start_Order'),
+        End_Order: raw('End_Order'),
+        Duration: n('Duration'),
+        Total_Orders_No: n('Total_Orders_No'),
+        Total_Orders_Value: n('Total_Orders_Value'),
+        Completed_No: n('Completed_No'),
+        Completed_Value: n('Completed_Value'),
+        Processing_No: n('Processing_No'),
+        Processing_Value: n('Processing_Value'),
+        Cancelled_No: n('Cancelled_No'),
+        Cancelled_Value: n('Cancelled_Value'),
+        Expenses: n('Expenses'),
+        COGS_Value: n('COGS_Value'),           COGS_Percent: n('COGS_Percent'),
+        MRK_Value: n('MRK_Value'),             MRK_Percent: n('MRK_Percent'),
+        FixedCost_Value: n('FixedCost_Value'), FixedCost_Percent: n('FixedCost_Percent'),
+        Logistics_Value: n('Logistics_Value'), Logistics_Percent: n('Logistics_Percent'),
+        Admin_Value: n('Admin_Value'),               Admin_Percent: n('Admin_Percent'),
+        FinanceCosts_Value: n('FinanceCosts_Value'), FinanceCosts_Percent: n('FinanceCosts_Percent'),
+        Losses_Value: n('Losses_Value'),             Losses_Percent: n('Losses_Percent'),
+        Assets_Value: n('Assets_Value'),             Assets_Percent: n('Assets_Percent'),
+        Others_Value: othersValue,   Others_Percent: othersPercent,
+        CashIn_Value: n('CashIn_Value'),
+        CashIn_No: n('CashIn_No'),
+        Cash_Minus_Com_No: n('Cash_Minus_Com_No'),
+        Cash_Minus_Com_Value: n('Cash_Minus_Com_Value'),
+        Orders_Ceiling: n('Orders_Ceiling'),
+        Ceiling_Gap: n('Ceiling_Gap'),
       };
     })
     .filter((r): r is Round => r !== null);
