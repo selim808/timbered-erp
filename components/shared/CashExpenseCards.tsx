@@ -342,9 +342,10 @@ function Breakdown({ side, sideKey, periodLabel, onClose }: {
                         )}
                         {e.order && e.description.startsWith(e.order) ? e.description.slice(e.order.length).trim() : e.description || '—'}
                         {!e.confirmed && <span className="cx-tag warn">unconfirmed</span>}
+                        {e.unpaid ? <span className="cx-tag warn">on credit · {fmt(e.unpaid)} unpaid</span> : null}
                       </div>
                       <div className="cx-meta">
-                        {[sideKey === 'expenses' ? e.bucket : e.method, e.person, sideKey === 'expenses' ? e.tab : ''].filter(Boolean).join(' · ')}
+                        {[sideKey === 'expenses' ? e.bucket : e.method, e.person].filter(Boolean).join(' · ')}
                       </div>
                     </td>
                     <td className="num" style={{ fontWeight: 700 }}>{fmt(e.amount)}</td>

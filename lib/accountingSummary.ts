@@ -2,7 +2,7 @@
 // client components (per-day breakdowns) can use it.
 import type { AccountingEntry } from '@/lib/accounting';
 
-export const EXPENSE_GROUPS = ['COGS', 'Marketing', 'Fixed costs', 'Logistics', 'Losses', 'Other'];
+export const EXPENSE_GROUPS = ['COGS', 'Marketing', 'Fixed costs', 'Logistics', 'Admin', 'Finance costs', 'Losses', 'Assets', 'Other'];
 
 export interface AccountingGroup {
   name: string;
