@@ -107,7 +107,7 @@ function PhaseModal({ phase, orders, onClose }: { phase: ModalData; orders: Pipe
         <div style={{ overflowY: 'auto' }}>
           <table className="prod-modal-tbl">
             <thead>
-              <tr><th>Order</th><th>Customer / item</th><th className="num">Qty</th><th className="num">Value</th><th className="num">In phase</th></tr>
+              <tr><th>Order</th><th>Customer / item</th><th className="num">Qty</th><th className="num">Value</th><th className="num" title="Days in this phase / days since the order was placed">In phase<br /><span style={{ fontWeight: 600, textTransform: 'none' }}>/ ordered</span></th></tr>
             </thead>
             <tbody>
               {rows.map((r, i) => (
@@ -128,7 +128,10 @@ function PhaseModal({ phase, orders, onClose }: { phase: ModalData; orders: Pipe
                   </td>
                   <td className="num">{r.qty}</td>
                   <td className="num">{fmt(r.value)}</td>
-                  <td className="num">{daysSince(r.since)}</td>
+                  <td className="num">
+                    <div>{daysSince(r.since)}</div>
+                    <div style={{ fontSize: 10, color: '#9e9087' }} title="Days since the order was placed">{daysSince(r.ordered)} ordered</div>
+                  </td>
                 </tr>
               ))}
             </tbody>
