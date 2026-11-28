@@ -55,9 +55,10 @@ function daysSince(iso: string | null): string {
 }
 
 /** Items currently in one phase, longest-waiting first. */
-type SortKey = 'waiting' | 'value' | 'newest';
+type SortKey = 'waiting' | 'oldest' | 'value' | 'newest';
 const SORT_OPTIONS: { key: SortKey; label: string }[] = [
-  { key: 'waiting', label: 'Longest waiting' },
+  { key: 'waiting', label: 'Longest in phase' },
+  { key: 'oldest',  label: 'Longest since ordered' },
   { key: 'value',   label: 'Value' },
   { key: 'newest',  label: 'Newest' },
 ];
@@ -65,6 +66,8 @@ const byOrderNo = (a: WipRow, b: WipRow) => a.orderNumber.localeCompare(b.orderN
 const SORTERS: Record<SortKey, (a: WipRow, b: WipRow) => number> = {
   // Earliest phase entry first; items with no phase date go last.
   waiting: (a, b) => (a.since ?? '\uffff').localeCompare(b.since ?? '\uffff') || byOrderNo(a, b),
+  // Most days since the order was placed first.
+  oldest:  (a, b) => (a.ordered ?? '\uffff').localeCompare(b.ordered ?? '\uffff') || byOrderNo(a, b),
   value:   (a, b) => b.value - a.value || byOrderNo(a, b),
   newest:  (a, b) => (b.ordered ?? '').localeCompare(a.ordered ?? '') || -byOrderNo(a, b),
 };
