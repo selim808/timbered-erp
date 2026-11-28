@@ -121,15 +121,15 @@ const C = {
  * plan and shows a dash under its actual.
  */
 const EXPENSE_PLANS: Record<string, Partial<Record<PctBase, number>>> = {
-  COGS:      { net: 45 },
-  Marketing: { net: 15 },
-  Fixed:     { net: 10 },
-  Logistics: { cash: 10 },
-  // The old 4% "Others" plan, split across the four groups it became.
-  Admin:           { net: 2 },
+  // % of net orders; together they leave a 20% profit floor.
+  COGS:            { net: 35 },
+  Marketing:       { net: 25 },
+  Fixed:           { net: 10 },
+  Logistics:       { net: 5 },
+  Admin:           { net: 3 },
+  Assets:          { net: 1 },
   'Finance costs': { net: 0.5 },
   Losses:          { net: 0.5 },
-  Assets:          { net: 1 },
 };
 
 /**
@@ -292,10 +292,10 @@ export default function FinanceSection() {
   const expRows = ([
     // base = the percentage that actually means something for this row; the
     // other three are shown greyed, for context only.
-    { label: 'COGS',      color: C.cogs,      val: d.COGS_Value      || 0, base: 'cash'  },
-    { label: 'Marketing', color: C.marketing, val: d.MRK_Value        || 0, base: 'gross' },
+    { label: 'COGS',      color: C.cogs,      val: d.COGS_Value      || 0, base: 'net'   },
+    { label: 'Marketing', color: C.marketing, val: d.MRK_Value        || 0, base: 'net'   },
     { label: 'Fixed',     color: C.fixed,     val: d.FixedCost_Value  || 0, base: 'net'   },
-    { label: 'Logistics', color: C.logistics, val: d.Logistics_Value  || 0, base: 'cash'  },
+    { label: 'Logistics', color: C.logistics, val: d.Logistics_Value  || 0, base: 'net'   },
     { label: 'Admin',         color: C.admin,        val: d.Admin_Value        || 0, base: 'net' },
     { label: 'Finance costs', color: C.financeCosts, val: d.FinanceCosts_Value || 0, base: 'net' },
     { label: 'Losses',        color: C.losses,       val: d.Losses_Value       || 0, base: 'net' },
