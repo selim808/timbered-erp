@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { cleanOrderNumber } from '@/lib/orderNumber';
 
 interface Round {
   Round: string;
@@ -96,8 +97,8 @@ async function fetchRounds(): Promise<Round[]> {
         isTotal: /^all rounds?$/i.test(String(round).trim()) || /^continuous$/i.test(status),
         Start_Date: gvizDate(raw('Start_Date')),
         End_Date: gvizDate(raw('End_Date')),
-        Start_Order: raw('Start_Order'),
-        End_Order: raw('End_Order'),
+        Start_Order: cleanOrderNumber(raw('Start_Order')),
+        End_Order: cleanOrderNumber(raw('End_Order')),
         Duration: n('Duration'),
         Total_Orders_No: n('Total_Orders_No'),
         Total_Orders_Value: n('Total_Orders_Value'),

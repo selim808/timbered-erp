@@ -6,6 +6,8 @@
 // "15-October-26" survive). Columns are found by their heading, so reordering
 // columns in the sheet doesn't break this.
 
+import { cleanOrderNumber, cleanOrderNumbersInText } from '@/lib/orderNumber';
+
 const SHEET_ID = process.env.ACCOUNTING_SHEET_ID ?? '1iToqTUU7m7B03UstNvavVt1MGoFzAmo_K88LcgtyU9o';
 /** The finance spreadsheet (also behind the Finance section's Rounds_DB). */
 const FINANCE_SHEET_ID = process.env.FINANCE_SHEET_ID ?? '1K8nxRWyl6KjePKrvH0gn4dzF4qDa8OgmrAzp0Lp0Yd4';
@@ -138,13 +140,13 @@ function toEntries(rows: string[][], tab: string, kind: 'cash' | 'expense'): Acc
     const paid = iPaid >= 0 ? toAmount(r[iPaid] ?? '') : amount;
     out.push({
       kind, date, amount,
-      description: (iDesc >= 0 ? r[iDesc] : '')?.trim() ?? '',
+      description: cleanOrderNumbersInText((iDesc >= 0 ? r[iDesc] : '')?.trim() ?? '', iOrder >= 0 ? r[iOrder] ?? '' : ''),
       bucket: subBucket || mainBucket,
       group: kind === 'cash' ? (method || 'Unspecified') : expenseGroup(mainBucket),
       ...(paid < amount ? { unpaid: amount - paid } : {}),
       person: iPerson >= 0 ? (r[iPerson] ?? '').trim() : '',
       method,
-      order: iOrder >= 0 ? (r[iOrder] ?? '').trim() : '',
+      order: iOrder >= 0 ? String(cleanOrderNumber((r[iOrder] ?? '').trim())) : '',
       tab,
       confirmed: iConfirmed >= 0 ? (r[iConfirmed] ?? '').trim().toUpperCase() !== 'FALSE' : true,
       ref: iRef >= 0 ? (r[iRef] ?? '').trim() : '',
