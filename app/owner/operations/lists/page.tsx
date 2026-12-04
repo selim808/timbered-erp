@@ -144,7 +144,7 @@ export default function ListsPage() {
         <span className="text-xs opacity-70">View only</span>
       </div>
 
-      <div className="max-w-5xl mx-auto px-4 pt-4 space-y-4">
+      <div className={`${view === 'table' ? 'max-w-none' : 'max-w-5xl'} mx-auto px-4 pt-4 space-y-4`}>
         <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4">
           {TABS.map(t => (
             <button
@@ -271,12 +271,13 @@ function nameColumn(columns: string[]) {
  */
 function GroupsTable({ groups }: { groups: Group[] }) {
   return (
-    <div className="p-3">
-      <div className="grid items-start gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))' }}>
+    // One row, one column per group; scrolls sideways when they don't all fit.
+    <div className="overflow-x-auto p-3" style={{ WebkitOverflowScrolling: 'touch' }}>
+      <div className="flex items-start gap-3 w-max min-w-full">
         {groups.map(g => {
           const col = nameColumn(g.columns);
           return (
-            <div key={g.id} className="min-w-0 border border-border rounded-lg overflow-hidden bg-surface">
+            <div key={g.id} className="flex-1 shrink-0 w-[170px] min-w-[170px] border border-border rounded-lg overflow-hidden bg-surface">
               <div className="px-3 py-2.5 bg-surface-2 border-b border-border">
                 <span className="text-sm font-bold text-brown"><GroupName g={g} /></span>
                 <span className="ml-1.5 text-[11px] font-semibold text-text-muted">{g.rows.length}</span>
