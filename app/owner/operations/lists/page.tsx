@@ -74,6 +74,16 @@ export default function ListsPage() {
   const [state, setState] = useState<'idle' | 'loading' | 'done' | 'error'>('idle');
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
+  // 'list': collapsible groups; 'table': every group side by side, fully expanded.
+  const [view, setView] = useState<'list' | 'table'>('list');
+
+  useEffect(() => {
+    try { if (localStorage.getItem('lists-view') === 'table') queueMicrotask(() => setView('table')); } catch { /* storage unavailable */ }
+  }, []);
+  function chooseView(v: 'list' | 'table') {
+    setView(v);
+    try { localStorage.setItem('lists-view', v); } catch { /* storage unavailable */ }
+  }
 
   // Load one tab's lists. Called from event handlers / effects only.
   function openTab(key: string) {
@@ -164,12 +174,22 @@ export default function ListsPage() {
               <span className="text-xs text-text-muted whitespace-nowrap">
                 {search ? `${matched} of ${total}` : total}
               </span>
+              <div className="flex rounded-md border border-border overflow-hidden text-xs font-semibold shrink-0" role="group" aria-label="View">
+                {(['list', 'table'] as const).map(v => (
+                  <button key={v} onClick={() => chooseView(v)}
+                    className={`px-2.5 py-1.5 ${view === v ? 'bg-brown text-white' : 'bg-surface text-text hover:bg-surface-2'}`}>
+                    {v === 'list' ? 'List' : 'Table'}
+                  </button>
+                ))}
+              </div>
             </div>
 
             {shown.length === 0 ? (
               <p className="px-4 py-8 text-center text-sm text-text-muted">
                 {total === 0 ? 'This list is empty.' : 'No matches.'}
               </p>
+            ) : view === 'table' ? (
+              <GroupsTable groups={shown} />
             ) : (
               <div>
                 {shown.map(g => (
@@ -220,6 +240,47 @@ function DataTable({ columns, rows, sticky }: {
                   {show(r[c])}
                 </td>
               ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** The column that names a row: "name" / "label" / "title" when present, else the first one. */
+function nameColumn(columns: string[]) {
+  return columns.find(c => ['name', 'label', 'title', 'reason'].includes(c.toLowerCase())) ?? columns[0];
+}
+
+/** Every group as a column: its name on top, its items listed underneath. */
+function GroupsTable({ groups }: { groups: Group[] }) {
+  const depth = Math.max(0, ...groups.map(g => g.rows.length));
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm border-collapse">
+        <thead className="bg-surface-2">
+          <tr>
+            {groups.map(g => (
+              <th key={g.id} className="text-left align-bottom px-3 py-2.5 border-l border-border first:border-l-0 min-w-[150px]">
+                <span className="text-sm font-bold text-brown">{g.name}</span>
+                <span className="ml-1.5 text-[11px] font-semibold text-text-muted">{g.rows.length}</span>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {Array.from({ length: depth }, (_, i) => (
+            <tr key={i} className="border-t border-border">
+              {groups.map(g => {
+                const r = g.rows[i];
+                const v = r ? show(r[nameColumn(g.columns)]) : '';
+                return (
+                  <td key={g.id} className="px-3 py-1.5 text-text border-l border-border first:border-l-0 align-top" title={v}>
+                    {v}
+                  </td>
+                );
+              })}
             </tr>
           ))}
         </tbody>
