@@ -15,6 +15,7 @@ export default function PinModal({ open, onClose }: Props) {
   const [pin, setPin] = useState('');
   const [dotState, setDotState] = useState<DotState>('empty');
   const [loading, setLoading] = useState(false);
+  const [remember, setRemember] = useState(true);
 
   useEffect(() => {
     if (!open) { setPin(''); setDotState('empty'); }
@@ -30,7 +31,7 @@ export default function PinModal({ open, onClose }: Props) {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, pin, loading]);
+  }, [open, pin, loading, remember]);
 
   async function handleKey(digit: string) {
     if (pin.length >= 4 || loading) return;
@@ -41,6 +42,7 @@ export default function PinModal({ open, onClose }: Props) {
       setLoading(true);
       const fd = new FormData();
       fd.append('pin', next);
+      fd.append('remember', remember ? '1' : '0');
       const result = await ownerLogin(fd);
       if (result?.error) {
         setDotState('error');
@@ -80,6 +82,11 @@ export default function PinModal({ open, onClose }: Props) {
         </div>
 
         <PinKeypad onKey={handleKey} onDelete={handleDelete} />
+
+        <label className="flex items-center gap-2 text-xs text-text-muted cursor-pointer select-none">
+          <input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} className="accent-[#7A4610]" />
+          Remember this device
+        </label>
 
         <button
           onClick={onClose}

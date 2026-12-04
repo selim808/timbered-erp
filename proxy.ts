@@ -1,12 +1,19 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { OWNER_COOKIE, createOwnerToken, ownerCookieOptions, readOwnerToken, shouldRenew } from '@/lib/ownerSession';
 
-export function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   if (pathname.startsWith('/owner')) {
-    const isOwner = request.cookies.get('owner_session')?.value === 'true';
-    if (!isOwner) {
+    const session = await readOwnerToken(request.cookies.get(OWNER_COOKIE)?.value);
+    if (!session) {
       return NextResponse.redirect(new URL('/login', request.url));
+    }
+    // A remembered device stays logged in while it is used.
+    if (shouldRenew(session)) {
+      const res = NextResponse.next();
+      res.cookies.set(OWNER_COOKIE, await createOwnerToken(true), ownerCookieOptions(true));
+      return res;
     }
   }
 

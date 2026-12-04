@@ -1,4 +1,5 @@
 import { cookies } from 'next/headers';
+import { OWNER_COOKIE, readOwnerToken } from '@/lib/ownerSession';
 
 // Read-only helpers for the Operations › General › Lists page.
 
@@ -7,10 +8,10 @@ export interface TableInfo {
   columns: string[];
 }
 
-/** True when the request carries the owner session cookie (same check as proxy.ts). */
+/** True when the request carries a valid owner session (same check as proxy.ts). */
 export async function isOwnerRequest(): Promise<boolean> {
   const store = await cookies();
-  return store.get('owner_session')?.value === 'true';
+  return !!(await readOwnerToken(store.get(OWNER_COOKIE)?.value));
 }
 
 /**
