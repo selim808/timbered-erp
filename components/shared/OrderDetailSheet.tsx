@@ -1,8 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import ItemJourney from './ItemJourney';
+import { PhaseSelect } from './PipelineOrderCard';
 import type { PipelineOrder, PipelineLineItem } from '@/app/api/pipeline/orders/route';
+import { getPhaseGroups, getPhases, onPhasesUpdated } from '@/lib/phaseCache';
 
 export interface OrderSheetRow {
   o: PipelineOrder;
@@ -39,10 +41,43 @@ function fmtPrice(n: number) {
 export default function OrderDetailSheet({ title, rows, order, onClose, onBack }: Props) {
   const [detailOrderId, setDetailOrderId] = useState<number | null>(null);
   const [journeyItem, setJourneyItem] = useState<PipelineLineItem | null>(null);
+  // Phase changes made here, by line item id (shown at once, saved in the background).
+  const [phaseEdits, setPhaseEdits] = useState<Record<number, string>>({});
+  const [savingItem, setSavingItem] = useState<number | null>(null);
+  const [phaseError, setPhaseError] = useState('');
+  const [phaseGroups, setPhaseGroups] = useState(getPhaseGroups);
+  const [phaseList, setPhaseList] = useState(getPhases);
+
+  useEffect(() => onPhasesUpdated((g, p) => { setPhaseGroups(g); setPhaseList(p); }), []);
 
   const isDirectMode = !!order;
   const detailOrder: PipelineOrder | null =
     order ?? (detailOrderId != null ? (rows?.find(r => r.o.id === detailOrderId)?.o ?? null) : null);
+
+  // Phases only move while an order is open (processing / on hold).
+  const canEditPhase = !!detailOrder && (!detailOrder.status || detailOrder.status === 'processing' || detailOrder.status === 'on-hold');
+
+  async function changePhase(o: PipelineOrder, li: PipelineLineItem, phase: string) {
+    if (!phase) return;
+    const prev = phaseEdits[li.id] ?? li.phase ?? '';
+    if (phase === prev) return;
+    setPhaseEdits(e => ({ ...e, [li.id]: phase }));
+    setSavingItem(li.id);
+    setPhaseError('');
+    try {
+      const res = await fetch(`/api/pipeline/orders/${o.id}/phase`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lineItemId: String(li.id), phase }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `Error ${res.status}`);
+    } catch (e) {
+      setPhaseEdits(ed => ({ ...ed, [li.id]: prev }));
+      setPhaseError(`Couldn't move "${li.name}" — ${e instanceof Error ? e.message : 'save failed'}`);
+    } finally {
+      setSavingItem(null);
+    }
+  }
 
   const showBack = isDirectMode ? !!onBack : !!(detailOrder || onBack);
   const handleBack = isDirectMode
@@ -55,6 +90,7 @@ export default function OrderDetailSheet({ title, rows, order, onClose, onBack }
         .od-item-row { cursor:pointer; }
         .od-item-row:hover td { background:#FBF5EC; }
         .od-item-name { text-decoration:underline dotted; text-underline-offset:3px; }
+        .od-table .poc-phase-sel { font-size:11px; border:1px solid #e8ddd4; border-radius:6px; padding:3px 4px; color:#555; background:#fff; max-width:150px; font-family:inherit; cursor:pointer; }
         .od-overlay { position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:1100; display:flex; align-items:flex-start; justify-content:center; padding:20px; overflow-y:auto; }
         .od-box { background:#fff; border-radius:14px; width:100%; max-width:480px; overflow:hidden; margin:auto; }
         .od-header { background:#7A4610; color:#fff; padding:12px 16px; display:flex; align-items:center; gap:10px; }
@@ -176,11 +212,20 @@ export default function OrderDetailSheet({ title, rows, order, onClose, onBack }
                         <td><span className="od-item-name">{li.name}</span></td>
                         <td>×{li.quantity}</td>
                         <td>{fmtPrice(li.total)}</td>
-                        <td style={{ color: '#aaa', fontSize: 11 }}>{li.phase || '—'}</td>
+                        {canEditPhase ? (
+                          <td onClick={e => e.stopPropagation()} style={{ opacity: savingItem === li.id ? 0.5 : 1 }}>
+                            <PhaseSelect groups={phaseGroups} phases={phaseList}
+                              value={phaseEdits[li.id] ?? li.phase ?? ''}
+                              onChange={v => void changePhase(detailOrder, li, v)} />
+                          </td>
+                        ) : (
+                          <td style={{ color: '#aaa', fontSize: 11 }}>{li.phase || '—'}</td>
+                        )}
                       </tr>
                     ))}
                   </tbody>
                 </table>
+                {phaseError && <div style={{ color: '#b0341e', fontSize: 12, marginTop: 6 }}>{phaseError}</div>}
               </div>
               {(detailOrder.paymentMethod || detailOrder.shippingTotal || detailOrder.discountTotal || detailOrder.fees?.length) ? (
                 <div className="od-section">
