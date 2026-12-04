@@ -253,38 +253,33 @@ function nameColumn(columns: string[]) {
   return columns.find(c => ['name', 'label', 'title', 'reason'].includes(c.toLowerCase())) ?? columns[0];
 }
 
-/** Every group as a column: its name on top, its items listed underneath. */
+/**
+ * Every group as a column: its name on top, its items listed underneath. Each
+ * column is only as tall as its own list.
+ */
 function GroupsTable({ groups }: { groups: Group[] }) {
-  const depth = Math.max(0, ...groups.map(g => g.rows.length));
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm border-collapse">
-        <thead className="bg-surface-2">
-          <tr>
-            {groups.map(g => (
-              <th key={g.id} className="text-left align-bottom px-3 py-2.5 border-l border-border first:border-l-0 min-w-[150px]">
+    <div className="overflow-x-auto p-3">
+      <div className="flex items-start gap-3 w-max min-w-full">
+        {groups.map(g => {
+          const col = nameColumn(g.columns);
+          return (
+            <div key={g.id} className="flex-1 min-w-[160px] border border-border rounded-lg overflow-hidden bg-surface">
+              <div className="px-3 py-2.5 bg-surface-2 border-b border-border">
                 <span className="text-sm font-bold text-brown">{g.name}</span>
                 <span className="ml-1.5 text-[11px] font-semibold text-text-muted">{g.rows.length}</span>
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {Array.from({ length: depth }, (_, i) => (
-            <tr key={i} className="border-t border-border">
-              {groups.map(g => {
-                const r = g.rows[i];
-                const v = r ? show(r[nameColumn(g.columns)]) : '';
-                return (
-                  <td key={g.id} className="px-3 py-1.5 text-text border-l border-border first:border-l-0 align-top" title={v}>
-                    {v}
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+              </div>
+              {g.rows.length === 0 ? (
+                <p className="px-3 py-2 text-xs text-text-muted italic">Empty</p>
+              ) : g.rows.map((r, i) => (
+                <div key={String(r.id ?? i)} className="px-3 py-1.5 text-sm text-text border-t border-border first-of-type:border-t-0" title={show(r[col])}>
+                  {show(r[col])}
+                </div>
+              ))}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
