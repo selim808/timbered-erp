@@ -47,7 +47,7 @@ const TABS: Tab[] = [
   { key: 'phases', label: 'Phases', kind: 'grouped', table: 'phases', parent: 'phase_groups', column: 'phase_group_id', parentLabel: 'name' },
 ];
 
-interface Group { id: string; name: string; columns: string[]; rows: Record<string, unknown>[] }
+interface Group { id: string; name: string; /** Short code from the parent list's abbr column (e.g. PR). */ abbr?: string; columns: string[]; rows: Record<string, unknown>[] }
 
 function readInitialTab(): string | null {
   if (typeof window === 'undefined') return null;
@@ -99,7 +99,9 @@ export default function ListsPage() {
       ? Promise.all([loadTable(tab.table), loadTable(tab.parent)]).then(([d, p]) => {
           const columns = visibleColumns(d.columns, tab.column);
           const list: Group[] = p.rows.map(r => ({
-            id: String(r.id), name: String(r[tab.parentLabel] ?? '—'), columns, rows: [],
+            id: String(r.id), name: String(r[tab.parentLabel] ?? '—'),
+            ...(r.abbr ? { abbr: String(r.abbr) } : {}),
+            columns, rows: [],
           }));
           const byId = new Map(list.map(g => [g.id, g]));
           const other: Group = { id: '_other', name: 'Ungrouped', columns, rows: [] };
@@ -198,7 +200,7 @@ export default function ListsPage() {
                       <svg className="w-3.5 h-3.5 text-brown transition-transform group-open:rotate-90" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
                       </svg>
-                      <span className="text-sm font-bold text-brown flex-1">{g.name}</span>
+                      <span className="text-sm font-bold text-brown flex-1"><GroupName g={g} /></span>
                       <span className="text-xs text-text-muted">{g.rows.length}</span>
                     </summary>
                     {g.rows.length === 0
@@ -248,6 +250,16 @@ function DataTable({ columns, rows, sticky }: {
   );
 }
 
+/** "PR Production": the group's short code (when it has one) before its name. */
+function GroupName({ g }: { g: Group }) {
+  return (
+    <>
+      {g.abbr && <span className="mr-1.5 font-extrabold text-[#B86E1A]">{g.abbr}</span>}
+      {g.name}
+    </>
+  );
+}
+
 /** The column that names a row: "name" / "label" / "title" when present, else the first one. */
 function nameColumn(columns: string[]) {
   return columns.find(c => ['name', 'label', 'title', 'reason'].includes(c.toLowerCase())) ?? columns[0];
@@ -259,14 +271,14 @@ function nameColumn(columns: string[]) {
  */
 function GroupsTable({ groups }: { groups: Group[] }) {
   return (
-    <div className="overflow-x-auto p-3">
-      <div className="flex items-start gap-3 w-max min-w-full">
+    <div className="p-3">
+      <div className="grid items-start gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))' }}>
         {groups.map(g => {
           const col = nameColumn(g.columns);
           return (
-            <div key={g.id} className="flex-1 min-w-[160px] border border-border rounded-lg overflow-hidden bg-surface">
+            <div key={g.id} className="min-w-0 border border-border rounded-lg overflow-hidden bg-surface">
               <div className="px-3 py-2.5 bg-surface-2 border-b border-border">
-                <span className="text-sm font-bold text-brown">{g.name}</span>
+                <span className="text-sm font-bold text-brown"><GroupName g={g} /></span>
                 <span className="ml-1.5 text-[11px] font-semibold text-text-muted">{g.rows.length}</span>
               </div>
               {g.rows.length === 0 ? (
