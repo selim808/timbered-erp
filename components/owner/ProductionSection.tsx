@@ -273,7 +273,7 @@ export default function ProductionSection() {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         color: (ctx: any) => (filtered[ctx.dataIndex]?.Group === 'After-sales' ? '#b7950b' : colors[ctx.dataIndex]) as string,
         font:  { weight: 'bold' as const, size: 10 },
-        formatter: (v: number) => v > 0 ? Math.round(v / 1000) + 'K' : '',
+        formatter: (v: number) => v > 0 ? String(Math.round(v / 1000)) : '',
       },
     },
     scales: {
