@@ -231,11 +231,24 @@ export default function ProductionSection() {
   }
   const legendRows = groupTotals.filter(g => g.value > 0 || g.items > 0);
 
-  /** Every item in a group across its phases, longest-waiting first, each tagged with its phase. */
-  const groupModal = (group: string): ModalData => {
-    const inGroup = phases.filter(p => p.Group === group);
+  // ── Two stages: Production = groups up to and including Production; Delivery = the rest ──
+  const prodIdx = legendRows.findIndex(g => g.group.toLowerCase() === 'production');
+  const stageGroups = {
+    Production: legendRows.filter((_, i) => prodIdx >= 0 && i <= prodIdx).map(g => g.group),
+    Delivery:   legendRows.filter((_, i) => prodIdx < 0 || i > prodIdx).map(g => g.group),
+  };
+  const stages = (['Production', 'Delivery'] as const).map(name => ({
+    name,
+    value: legendRows.filter(g => stageGroups[name].includes(g.group)).reduce((t, g) => t + g.value, 0),
+    color: groupColor(name),
+    groups: stageGroups[name],
+  }));
+
+  /** Every item in a group (or several) across its phases, longest-waiting first, each tagged with its phase. */
+  const groupModal = (group: string, groups: string[] = [group]): ModalData => {
+    const inGroup = phases.filter(p => groups.includes(p.Group));
     return {
-      Phases: group, Group: group, isGroup: true,
+      Phases: group, Group: groups[0] ?? group, isGroup: true,
       Value: inGroup.reduce((s, p) => s + (p.Value || 0), 0),
       Items: inGroup.reduce((s, p) => s + (p.Items || 0), 0),
       Rows: inGroup
@@ -374,6 +387,31 @@ export default function ProductionSection() {
         {mismatch && (
           <div style={{ color: '#e74c3c', fontSize: 13, fontWeight: 700, textAlign: 'center' }}>
             Kanban ≠ Processing → check
+          </div>
+        )}
+
+        {/* Production vs Delivery stage: value and share of WIP; tap a part for its orders */}
+        {totalWip > 0 && (
+          <div>
+            <div className="prod-multi-bar" style={{ height: 26, borderRadius: 13 }}>
+              {stages.filter(st => st.value > 0).map(st => {
+                const pct = st.value / totalWip * 100;
+                return (
+                  <button key={st.name} className="prod-seg" title={`${st.name}: ${fmt(st.value)} (${Math.round(pct)}%)`}
+                    onClick={() => setOpenPhase(groupModal(st.name, st.groups))}
+                    style={{ width: `${pct}%`, background: st.color, fontSize: 12 }}>
+                    {pct >= 8 ? `${st.name} ${Math.round(pct)}%` : ''}
+                  </button>
+                );
+              })}
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 4, fontSize: 12, color: '#7A6F65' }}>
+              {stages.map((st, i) => (
+                <span key={st.name} style={{ textAlign: i ? 'right' : 'left' }} title={st.groups.join(' + ')}>
+                  <b style={{ color: st.color }}>{st.name}</b> {fmt(st.value)} · {totalWip ? Math.round(st.value / totalWip * 100) : 0}%
+                </span>
+              ))}
+            </div>
           </div>
         )}
 
