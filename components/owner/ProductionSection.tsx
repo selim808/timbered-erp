@@ -290,7 +290,8 @@ export default function ProductionSection() {
       },
     },
     scales: {
-      x: { ticks: { maxRotation: 90, font: { size: 9 } }, grid: { display: false } },
+      // Every phase name, never skipped when bars are close together.
+      x: { ticks: { autoSkip: false, maxRotation: 90, minRotation: 90, font: { size: 9 } }, grid: { display: false } },
       y: { ticks: { callback: (v: number | string) => Math.round(Number(v) / 1000) + 'K' }, grid: { color: '#f0f0f0' } },
     },
   };
@@ -301,10 +302,20 @@ export default function ProductionSection() {
     if (!el || !h2c) return;
     setSharing(true);
     try {
+      // The chart may scroll sideways on a phone; the picture shows all of it.
+      // Widest content plus the section's side padding (12px each side).
+      const width = Math.max(el.clientWidth, 24 + Math.max(...[...el.querySelectorAll<HTMLElement>('*')].map(n => n.scrollWidth)));
+      el.setAttribute('data-prod-share', '1');
       const canvas = await h2c(el, {
         // 3× (or the screen's own density, if higher) so text survives WhatsApp's compression.
         scale: Math.min(4, Math.max(3, window.devicePixelRatio || 1)), backgroundColor: '#FBF5EC',
+        width, windowWidth: Math.max(window.innerWidth, width + 32),
         onclone: (doc: Document) => {
+          const root = doc.querySelector<HTMLElement>('[data-prod-share]');
+          if (root) {
+            root.style.width = `${width}px`;
+            root.querySelectorAll<HTMLElement>('*').forEach(n => { if (n.style.overflowX === 'auto') n.style.overflowX = 'visible'; });
+          }
           doc.querySelectorAll<HTMLElement>('.prod-share-only').forEach(n => { n.style.display = 'block'; });
           // html2canvas mis-places text inside <button>s, so the picture gets plain boxes instead.
           doc.querySelectorAll<HTMLElement>('button.prod-seg, button.prod-legend-btn').forEach(b => {
@@ -343,6 +354,7 @@ export default function ProductionSection() {
         alert('Could not share the image: ' + (e instanceof Error ? e.message : String(e)));
       }
     }
+    el.removeAttribute('data-prod-share');
     setSharing(false);
   }
 
@@ -437,8 +449,11 @@ export default function ProductionSection() {
 
         {/* WIP bar chart */}
         <ChartImage name="production-wip-chart" title="Work in progress">
-        <div style={{ width: '100%', height: 360 }}>
-          <Bar data={chartData} options={chartOptions} />
+        {/* At least 22px per bar so every name fits; scrolls sideways on a phone when needed. */}
+        <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+          <div style={{ height: 380, minWidth: Math.max(filtered.length * 22, 280) }}>
+            <Bar data={chartData} options={chartOptions} />
+          </div>
         </div>
         </ChartImage>
         <div data-html2canvas-ignore style={{ fontSize: 11, color: '#9e9087', textAlign: 'center', marginTop: -6 }}>Tap a bar to see its orders</div>
