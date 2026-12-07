@@ -152,16 +152,32 @@ function PhaseModal({ phase, orders, onClose }: { phase: ModalData; orders: Pipe
 
 
 // ─── Late items (after production) ───────────────────────────────
-/** Phases where an item should not sit: late after LATE_DAYS days. */
-const LATE_PHASES = [
-  // Warehouse
-  'Shipment Approved', 'Not in WH', 'Missing Parts', 'Defected', 'Sending to Production', 'Ready',
-  'No Response', 'Call Before Cancel', 'Difficult Delivery', 'Refuse Partial', 'Returned',
-  // Delivery
-  'Bareed-Cairo', 'Bareed-Tanta', 'Bosta', 'Private', 'Delivery Failed', 'Returning to WH', 'Partially Delivered',
-  // After-sales
-  'Return Requested', 'Maintenance Requested', 'Replacement Requested', 'Missing Parts Requested',
-];
+/**
+ * Phases where an item should not sit; it is late after LATE_DAYS days there.
+ * Production stage: from the first phase to the end of production.
+ * Delivery stage: everything after production.
+ */
+const LATE_PHASES = {
+  Production: [
+    // Confirmation
+    'WA Confirmation', 'Check WH - Stock', 'Check PR - Stock', 'Call Confirmation',
+    // Planning
+    'Modeling', 'Batch Planning', 'Release for Production', 'Procurement',
+    // Production
+    'Cutting & Shaping', 'CNC', 'Assemble', 'Sand-Fillet', 'Veneering', 'Paint', 'Upholstery',
+    'Shooting', 'QC & Packing', 'Shipping to WH', 'Re-work',
+  ],
+  Delivery: [
+    // Warehouse
+    'Shipment Approved', 'Not in WH', 'Missing Parts', 'Defected', 'Sending to Production', 'Ready',
+    'No Response', 'Call Before Cancel', 'Difficult Delivery', 'Refuse Partial', 'Returned',
+    // Delivery
+    'Bareed-Cairo', 'Bareed-Tanta', 'Bosta', 'Private', 'Delivery Failed', 'Returning to WH', 'Partially Delivered',
+    // After-sales
+    'Return Requested', 'Maintenance Requested', 'Replacement Requested', 'Missing Parts Requested',
+  ],
+} as const;
+type LateStage = keyof typeof LATE_PHASES;
 const LATE_DAYS = 4;
 
 /** Whole days since `iso` (same count as the "In phase" column). */
@@ -169,11 +185,11 @@ const fullDaysSince = (iso: string) => Math.floor((Date.now() - new Date(iso).ge
 
 type LateRow = WipRow & { phase: string; group: string; days: number };
 
-function LateItems({ phases, orders }: { phases: Phase[]; orders: PipelineOrder[] }) {
+function LateItems({ stage, phases, orders }: { stage: LateStage; phases: Phase[]; orders: PipelineOrder[] }) {
   const [detail, setDetail] = useState<PipelineOrder | null>(null);
   const [open, setOpen] = useState(false);
   const byNumber = new Map(orders.map(o => [String(o.number || o.id), o]));
-  const watched = new Set(LATE_PHASES.map(n => n.toLowerCase()));
+  const watched = new Set<string>(LATE_PHASES[stage].map(n => n.toLowerCase()));
   const rows: LateRow[] = phases
     .filter(p => watched.has(p.Phases.toLowerCase()))
     .flatMap(p => p.Rows
@@ -194,16 +210,16 @@ function LateItems({ phases, orders }: { phases: Phase[]; orders: PipelineOrder[
     <>
       <button className={`prod-late-btn${rows.length ? '' : ' ok'}`} onClick={() => rows.length && setOpen(true)} disabled={!rows.length}>
         {rows.length
-          ? <>⏰ Late · {LATE_DAYS}+ days in the same phase: <b>{rows.length} item{rows.length === 1 ? '' : 's'}</b> · {fmt(value)}</>
-          : <>✓ Nothing late ({LATE_DAYS}+ days after production)</>}
+          ? <>⏰ {stage} late · {LATE_DAYS}+ days: <b>{rows.length} item{rows.length === 1 ? '' : 's'}</b> · {fmt(value)}</>
+          : <>✓ {stage}: nothing late ({LATE_DAYS}+ days)</>}
       </button>
       {open && (
         <div className="prod-modal-overlay" onClick={() => setOpen(false)}>
           <div className="prod-modal" onClick={e => e.stopPropagation()}>
             <div className="prod-modal-head" style={{ background: '#B86E1A' }}>
               <div>
-                <div style={{ fontWeight: 700, fontSize: 14 }}>Late · {LATE_DAYS}+ days in the same phase</div>
-                <div style={{ fontSize: 11, opacity: .9 }}>{rows.length} item{rows.length === 1 ? '' : 's'} · {fmt(value)} EGP · after production, selected phases</div>
+                <div style={{ fontWeight: 700, fontSize: 14 }}>{stage} late · {LATE_DAYS}+ days in the same phase</div>
+                <div style={{ fontSize: 11, opacity: .9 }}>{rows.length} item{rows.length === 1 ? '' : 's'} · {fmt(value)} EGP · selected {stage.toLowerCase()} phases</div>
               </div>
               <button className="prod-modal-close" onClick={() => setOpen(false)} aria-label="Close">×</button>
             </div>
@@ -248,6 +264,8 @@ function LateItems({ phases, orders }: { phases: Phase[]; orders: PipelineOrder[
 const STYLES = `
 .prod-late-btn { width:100%; text-align:left; border:1.5px solid #f5cba7; background:#fef5ec; color:#B86E1A; border-radius:12px; padding:10px 12px; font:inherit; font-size:13px; font-weight:700; cursor:pointer; }
 .prod-late-btn b { font-weight:800; }
+.prod-late-row { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+@media (max-width: 520px) { .prod-late-row { grid-template-columns:1fr; } }
 .prod-late-btn.ok { border-color:#cdeedb; background:#f1faf5; color:#1e8449; cursor:default; }
 .prod-kpi-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; width:100%; margin-bottom:4px; }
 .prod-kpi-card { background:#fff; border:1px solid #E8D9C4; border-radius:12px; padding:14px 16px; text-align:center; }
@@ -555,8 +573,11 @@ export default function ProductionSection() {
         </ChartImage>
         <div data-html2canvas-ignore style={{ fontSize: 11, color: '#9e9087', textAlign: 'center', marginTop: -6 }}>Tap a bar to see its orders</div>
 
-        {/* Items stuck 4+ days in a watched after-production phase */}
-        <LateItems phases={phases} orders={data.orders} />
+        {/* Items stuck 4+ days in a watched phase, per stage */}
+        <div className="prod-late-row">
+          <LateItems stage="Production" phases={phases} orders={data.orders} />
+          <LateItems stage="Delivery" phases={phases} orders={data.orders} />
+        </div>
 
         {/* Legend: each phase group's colour, current value and share of processing value */}
         <table className="prod-legend">
