@@ -150,8 +150,92 @@ function PhaseModal({ phase, orders, onClose }: { phase: ModalData; orders: Pipe
   );
 }
 
+
+// ─── Late items (after production) ───────────────────────────────
+/** Phases where an item should not sit: late after LATE_DAYS days. */
+const LATE_PHASES = [
+  // Warehouse
+  'Shipment Approved', 'Not in WH', 'Missing Parts', 'Defected', 'Sending to Production', 'Ready',
+  'No Response', 'Call Before Cancel', 'Difficult Delivery', 'Refuse Partial', 'Returned',
+  // Delivery
+  'Bareed-Cairo', 'Bareed-Tanta', 'Bosta', 'Private', 'Delivery Failed', 'Returning to WH', 'Partially Delivered',
+  // After-sales
+  'Return Requested', 'Maintenance Requested', 'Replacement Requested', 'Missing Parts Requested',
+];
+const LATE_DAYS = 4;
+
+/** Whole days since `iso` (same count as the "In phase" column). */
+const fullDaysSince = (iso: string) => Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
+
+type LateRow = WipRow & { phase: string; group: string; days: number };
+
+function LateItems({ phases, orders }: { phases: Phase[]; orders: PipelineOrder[] }) {
+  const [detail, setDetail] = useState<PipelineOrder | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  const byNumber = new Map(orders.map(o => [String(o.number || o.id), o]));
+  const watched = new Set(LATE_PHASES.map(n => n.toLowerCase()));
+  const rows: LateRow[] = phases
+    .filter(p => watched.has(p.Phases.toLowerCase()))
+    .flatMap(p => p.Rows
+      .filter(r => r.since)
+      .map(r => ({ ...r, phase: p.Phases, group: p.Group, days: fullDaysSince(r.since!) })))
+    .filter(r => r.days >= LATE_DAYS)
+    .sort((a, b) => b.days - a.days || b.value - a.value);
+  const value = rows.reduce((t, r) => t + (r.value || 0), 0);
+  const shown = showAll ? rows : rows.slice(0, 10);
+
+  return (
+    <div className="prod-late">
+      <div className="prod-late-head">
+        <span>⏰ Late · {LATE_DAYS}+ days in the same phase</span>
+        <span className="prod-late-sum">{rows.length} item{rows.length === 1 ? '' : 's'} · {fmt(value)}</span>
+      </div>
+      <div className="prod-late-note">After production only, selected phases</div>
+      {rows.length === 0 ? (
+        <div className="prod-late-ok">✓ Nothing late</div>
+      ) : (
+        <table className="prod-modal-tbl">
+          <thead>
+            <tr><th>Order</th><th>Customer / item</th><th className="num">Value</th><th className="num">Days</th></tr>
+          </thead>
+          <tbody>
+            {shown.map((r, i) => (
+              <tr key={`${r.orderNumber}-${r.item}-${i}`}>
+                <td>
+                  {byNumber.has(r.orderNumber) ? (
+                    <button className="prod-ord-btn" onClick={() => setDetail(byNumber.get(r.orderNumber)!)}>{r.orderNumber}</button>
+                  ) : <span style={{ fontWeight: 700, color: '#7A4610' }}>{r.orderNumber}</span>}
+                </td>
+                <td>
+                  <div style={{ fontWeight: 600 }}>{r.customer || '—'}</div>
+                  <div style={{ fontSize: 11, color: '#7A6F65' }}>{r.item}{r.qty > 1 ? ` ×${r.qty}` : ''}</div>
+                  <span className="prod-row-phase" style={{ background: groupColor(r.group) + '22', color: '#1C1A17' }}>{r.phase}</span>
+                </td>
+                <td className="num">{fmt(r.value)}</td>
+                <td className="num" style={{ fontWeight: 800, color: r.days >= LATE_DAYS * 2 ? '#c0392b' : '#B86E1A' }}>{r.days}d</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {rows.length > 10 && (
+        <button className="prod-late-more" data-html2canvas-ignore onClick={() => setShowAll(v => !v)}>
+          {showAll ? 'Show fewer' : `Show all ${rows.length}`}
+        </button>
+      )}
+      {detail && <OrderDetailSheet order={detail} onClose={() => setDetail(null)} onBack={() => setDetail(null)} />}
+    </div>
+  );
+}
+
 // ─── CSS ─────────────────────────────────────────────────────────
 const STYLES = `
+.prod-late { background:#fff; border:1px solid #f5cba7; border-radius:12px; overflow:hidden; }
+.prod-late-head { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; padding:10px 12px 2px; font-size:13px; font-weight:800; color:#B86E1A; }
+.prod-late-sum { font-size:12px; font-weight:700; color:#7A6F65; }
+.prod-late-note { padding:0 12px 8px; font-size:11px; color:#9e9087; }
+.prod-late-ok { padding:6px 12px 12px; font-size:12px; font-weight:700; color:#1e8449; }
+.prod-late-more { display:block; width:100%; border:none; border-top:1px solid #F0E6D8; background:#FBF5EC; color:#7A4610; font:inherit; font-size:12px; font-weight:700; padding:8px; cursor:pointer; }
 .prod-kpi-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; width:100%; margin-bottom:4px; }
 .prod-kpi-card { background:#fff; border:1px solid #E8D9C4; border-radius:12px; padding:14px 16px; text-align:center; }
 .prod-label { display:block; font-size:10px; color:#9e9087; text-transform:uppercase; letter-spacing:0.8px; font-weight:700; margin-bottom:4px; }
@@ -457,6 +541,9 @@ export default function ProductionSection() {
         </div>
         </ChartImage>
         <div data-html2canvas-ignore style={{ fontSize: 11, color: '#9e9087', textAlign: 'center', marginTop: -6 }}>Tap a bar to see its orders</div>
+
+        {/* Items stuck 4+ days in a watched after-production phase */}
+        <LateItems phases={phases} orders={data.orders} />
 
         {/* Legend: each phase group's colour, current value and share of processing value */}
         <table className="prod-legend">
