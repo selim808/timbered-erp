@@ -172,7 +172,7 @@ const LATE_PHASES = {
     'Shipment Approved', 'Not in WH', 'Missing Parts', 'Defected', 'Sending to Production', 'Ready',
     'No Response', 'Call Before Cancel', 'Difficult Delivery', 'Refuse Partial', 'Returned',
     // Delivery
-    'Bareed-Cairo', 'Bareed-Tanta', 'Bosta', 'Private', 'Delivery Failed', 'Returning to WH', 'Partially Delivered',
+    'Bareed-Cairo', 'Bareed-Tanta', 'Bosta', 'Private', 'Delivery Failed', 'Returning to WH',
     // After-sales
     'Return Requested', 'Maintenance Requested', 'Replacement Requested', 'Missing Parts Requested',
   ],
