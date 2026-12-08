@@ -183,23 +183,23 @@ export default function PhaseGroupPage() {
     askSent(o);
   }
 
-  // ── "Sent?" after a Follow-up WhatsApp: confirmed → items move to Follow-up Sent ──
-  const [waConfirm, setWaConfirm] = useState<PipelineOrder | null>(null);
-  const [waMoving, setWaMoving] = useState(false);
-  function askSent(o: PipelineOrder) {
-    if (feed === 'completed') setWaConfirm(o);
+  // The Other popup's Send link: WhatsApp opens through the link itself.
+  function onPopupSend(e: React.MouseEvent, canSend: boolean) {
+    if (!canSend) { e.preventDefault(); return; }
+    if (waOrder) askSent(waOrder);
+    setWaOrder(null);
   }
-  async function confirmSent() {
-    const o = waConfirm;
-    if (!o) return;
-    setWaMoving(true);
+
+  // ── Tapping WA on a Follow-up order moves its items to Follow-up Sent ──
+  function askSent(o: PipelineOrder) {
+    if (feed === 'completed') void markSent(o);
+  }
+  async function markSent(o: PipelineOrder) {
     let ok = true;
     for (const li of o.lineItems) {
       if (li.phase === FOLLOWUP_SENT_PHASE) continue;
       if (!(await handlePhaseChange(o.id, li.id, FOLLOWUP_SENT_PHASE))) ok = false;
     }
-    setWaMoving(false);
-    setWaConfirm(null);
     if (!ok) return; // handlePhaseChange already showed why
     setFeedOrders(os => os.filter(x => x.id !== o.id));
     setFeedTotals(t => ({
@@ -513,13 +513,6 @@ export default function PhaseGroupPage() {
         .pg-badge.green { background:#e8f5ee; color:#1a7a3c; }
         .pg-content { padding:8px 8px 80px; }
         .pg-empty   { text-align:center; color:#aaa; padding:40px 20px; font-size:13px; }
-        .pg-sent { position:fixed; left:50%; bottom:76px; transform:translateX(-50%); width:min(440px, calc(100% - 24px)); z-index:450; background:#fff; border:1.5px solid #25D366; border-radius:14px; box-shadow:0 8px 28px rgba(0,0,0,.2); padding:12px 14px; }
-        .pg-sent-q { font-size:13px; color:#1C1A17; margin-bottom:10px; }
-        .pg-sent-btns { display:flex; gap:8px; justify-content:flex-end; }
-        .pg-sent-no, .pg-sent-yes { border-radius:20px; padding:7px 14px; font:inherit; font-size:12px; font-weight:700; cursor:pointer; }
-        .pg-sent-no { background:#fff; border:1px solid #E8D9C4; color:#7A6F65; }
-        .pg-sent-yes { background:#25D366; border:1px solid #25D366; color:#fff; }
-        .pg-sent-yes:disabled, .pg-sent-no:disabled { opacity:.6; cursor:default; }
         .pg-toast   { position:fixed; bottom:80px; left:50%; transform:translateX(-50%); background:#333; color:#fff; font-size:12px; font-weight:600; padding:8px 18px; border-radius:20px; z-index:500; pointer-events:none; white-space:nowrap; }
         .pg-toolbar { display:flex; align-items:center; gap:7px; padding:7px 12px; background:#fff; border-bottom:1px solid #e8ddd4; flex-wrap:wrap; }
         .pg-tb-label { font-size:10px; font-weight:700; color:#aaa; text-transform:uppercase; letter-spacing:.4px; white-space:nowrap; }
@@ -774,7 +767,7 @@ export default function PhaseGroupPage() {
                   href={href}
                   target="_blank"
                   rel="noreferrer"
-                  onClick={e => { if (!canSend) { e.preventDefault(); return; } askSent(waOrder); setWaOrder(null); }}
+                  onClick={e => onPopupSend(e, canSend)}
                 >
                   Open WhatsApp
                 </a>
@@ -784,19 +777,6 @@ export default function PhaseGroupPage() {
         );
       })()}
 
-      {waConfirm && (
-        <div className="pg-sent">
-          <div className="pg-sent-q">
-            WhatsApp sent to <b>#{waConfirm.number}</b> {waConfirm.customerName}?
-          </div>
-          <div className="pg-sent-btns">
-            <button className="pg-sent-no" onClick={() => setWaConfirm(null)} disabled={waMoving}>Not sent</button>
-            <button className="pg-sent-yes" onClick={() => void confirmSent()} disabled={waMoving}>
-              {waMoving ? 'Moving…' : `✓ Sent → ${FOLLOWUP_SENT_PHASE}`}
-            </button>
-          </div>
-        </div>
-      )}
       {toast && <div className="pg-toast">{toast}</div>}
     </>
   );
