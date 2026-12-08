@@ -10,6 +10,8 @@ import type { PipelineOrder, PipelineLineItem } from '@/app/api/pipeline/orders/
 export const maxDuration = 60;
 
 const PER_PAGE = 50;
+/** Phase an item moves to once its follow-up WhatsApp is confirmed sent. */
+export const FOLLOWUP_SENT_PHASE = 'Follow-up Sent';
 
 export interface CompletedOrdersResponse {
   orders: PipelineOrder[];
@@ -24,13 +26,19 @@ export async function GET(req: Request) {
     const url = new URL(req.url);
     const page = Math.max(1, parseInt(url.searchParams.get('page') ?? '1', 10) || 1);
     const q    = (url.searchParams.get('q') ?? '').trim();
+    // sent=1: the Follow-up Sent tab. Otherwise the Follow-up tab, which hides
+    // orders whose items have all been followed up (search still finds them).
+    const sentOnly = url.searchParams.get('sent') === '1';
 
     // Two storefronts can't share one server-side cursor, so the merged feed is
     // sorted and paged in memory. Most recently touched first, so orders just
     // flipped to completed surface at the top.
     const all = await fetchOrders({ status: 'completed' });
+    const isSent = (o: (typeof all)[number]) =>
+      o.line_items.length > 0 && o.line_items.every(li => itemPhaseOf(o, li.id)?.phase === FOLLOWUP_SENT_PHASE);
+    const scoped = sentOnly ? all.filter(isSent) : q ? all : all.filter(o => !isSent(o));
     // Search runs over the whole feed (before paging), not just one page.
-    const completed = q ? all.filter(o => orderMatches(o, q)) : all;
+    const completed = q ? scoped.filter(o => orderMatches(o, q)) : scoped;
     completed.sort((a, b) =>
       (b.date_completed ?? b.date_modified).localeCompare(a.date_completed ?? a.date_modified));
 

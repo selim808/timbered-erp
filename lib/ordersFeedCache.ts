@@ -6,7 +6,8 @@ import type { PipelineOrder } from '@/app/api/pipeline/orders/route';
 // copy instantly and only refresh in the background once it's older than 5
 // hours. The refresh button forces a live fetch regardless.
 
-export type OrdersFeed = 'completed' | 'cancelled';
+/** followupSent: completed orders whose items are all in Follow-up Sent. */
+export type OrdersFeed = 'completed' | 'cancelled' | 'followupSent';
 
 export interface OrdersFeedResponse {
   orders: PipelineOrder[];
@@ -20,7 +21,7 @@ const TTL_MS = 5 * 60 * 60 * 1000; // 5 hours
 // Bump a feed's version whenever its shape or ordering changes, so existing
 // browsers drop their cached copy instead of serving it for up to 5 hours.
 // Versioned per feed so one feed's change doesn't throw away the other's cache.
-const FEED_VERSION: Record<OrdersFeed, string> = { completed: 'v5', cancelled: 'v6' };
+const FEED_VERSION: Record<OrdersFeed, string> = { completed: 'v6', cancelled: 'v6', followupSent: 'v1' };
 const keyFor = (feed: OrdersFeed, page: number) =>
   `tg_${feed}_orders_p${page}_${FEED_VERSION[feed]}`;
 
@@ -68,7 +69,8 @@ export function clearFeedCache(feed: OrdersFeed) {
 /** `q` searches the whole feed server-side; search results are never cached. */
 export async function fetchFeedOrders(feed: OrdersFeed, page: number, q = ''): Promise<OrdersFeedResponse> {
   const qs = q ? `&q=${encodeURIComponent(q)}` : '';
-  const r = await fetch(`/api/wc/${feed}-orders?page=${page}${qs}`);
+  const path = feed === 'followupSent' ? 'completed-orders?sent=1&' : `${feed}-orders?`;
+  const r = await fetch(`/api/wc/${path}page=${page}${qs}`);
   const d = await r.json();
   if (d?.error) throw new Error(d.error);
   return d as OrdersFeedResponse;
