@@ -12,10 +12,10 @@ import { cleanOrderNumber, cleanOrderNumbersInText } from '@/lib/orderNumber';
 import type { AccountingEntry } from '@/lib/accounting';
 
 /**
- * Which Meta spend figure counts as the expense: 'amount' (before VAT, what
- * finance.all_expenses uses) or 'amount_plus_vat'.
+ * Which Meta spend figure counts as the expense: 'amount_plus_vat' (with VAT,
+ * as paid) or 'amount' (before VAT, what finance.all_expenses uses).
  */
-const MARKETING_AMOUNT: 'amount' | 'amount_plus_vat' = 'amount';
+const MARKETING_AMOUNT: 'amount' | 'amount_plus_vat' = 'amount_plus_vat';
 
 const PAGE = 1000; // PostgREST's default row cap per request
 
