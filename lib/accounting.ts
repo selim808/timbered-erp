@@ -1,4 +1,6 @@
-// Cash in from the "Accounting-Entry" Google Sheet; expenses from the finance
+// Cash in and expenses. Read from Supabase (schema "finance", see
+// lib/accountingDb.ts); if that read fails, from the Google Sheets below:
+// cash in from the "Accounting-Entry" sheet, expenses from the finance
 // spreadsheet's "1.0 Expenses" tab.
 //
 // Both are shared as "anyone with the link can view", so each tab is read
@@ -7,6 +9,7 @@
 // columns in the sheet doesn't break this.
 
 import { cleanOrderNumber, cleanOrderNumbersInText } from '@/lib/orderNumber';
+import { readAccountingFromSupabase } from '@/lib/accountingDb';
 
 const SHEET_ID = process.env.ACCOUNTING_SHEET_ID ?? '1iToqTUU7m7B03UstNvavVt1MGoFzAmo_K88LcgtyU9o';
 /** The finance spreadsheet (also behind the Finance section's Rounds_DB). */
@@ -160,6 +163,12 @@ let cache: { at: number; entries: AccountingEntry[] } | null = null;
 /** Every cash-in and expense entry, re-read at most every few minutes. */
 export async function getAccountingEntries(): Promise<AccountingEntry[]> {
   if (cache && Date.now() - cache.at < CACHE_MS) return cache.entries;
+  try {
+    cache = { at: Date.now(), entries: await readAccountingFromSupabase(expenseGroup) };
+    return cache.entries;
+  } catch (e) {
+    console.error('[accounting] Supabase finance read failed; using the Google Sheets:', e);
+  }
   const tabs = await Promise.all([
     ...CASH_TABS.map(async t => toEntries(await readTab(t), t.name, 'cash')),
     ...EXPENSE_TABS.map(async t => toEntries(await readTab(t), t.name, 'expense')),
