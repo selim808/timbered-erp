@@ -91,7 +91,7 @@ export async function buildFinanceRounds(): Promise<FinanceRound[]> {
   const [roundRows, expenses, meta, cash, orders] = await Promise.all([
     readAll('rounds', 'name, start_date, start_order, end_order', 'start_order'),
     readAll('expenses', 'id, date, amount, bucket, round', 'id'),
-    readAll('marketing_expenses', 'id, spend_date, amount_plus_vat, bucket', 'id'),
+    readAll('marketing_expenses', 'id, spend_date, amount_plus_vat, bucket, round', 'id'),
     readAll('cash_in', 'source_row, txn_date, order_no, collected', 'source_row'),
     fetchOrders({ lite: true }),
   ]);
@@ -108,9 +108,10 @@ export async function buildFinanceRounds(): Promise<FinanceRound[]> {
     const i = defs.findIndex(d => key >= d.from && (d.to == null || key <= d.to));
     return i < 0 ? null : rounds[i];
   };
-  // Spend with no order number: the latest round started on or before that day.
+  // Spend with no order number: the latest round started on or before that
+  // day; anything dated before the first round belongs to the first round.
   const roundForDate = (date: string) => {
-    let hit: (typeof rounds)[number] | null = null;
+    let hit: (typeof rounds)[number] | null = rounds[0] ?? null;
     defs.forEach((d, i) => { if (d.start && d.start <= date) hit = rounds[i]; });
     return hit;
   };
@@ -144,7 +145,8 @@ export async function buildFinanceRounds(): Promise<FinanceRound[]> {
     const r = byName.get(s(e.round)) ?? roundForDate(s(e.date).slice(0, 10));
     addExpense(r, n(e.amount), s(e.bucket));
   }
-  for (const m of meta) addExpense(roundForDate(s(m.spend_date).slice(0, 10)), n(m.amount_plus_vat), s(m.bucket) || 'Marketing');
+  // Meta spend: its own round when set, otherwise by date.
+  for (const m of meta) addExpense(byName.get(s(m.round)) ?? roundForDate(s(m.spend_date).slice(0, 10)), n(m.amount_plus_vat), s(m.bucket) || 'Marketing');
 
   // ── Cash in (by order number, else by date) ──
   for (const c of cash) {
