@@ -21,7 +21,7 @@ const PAGE = 1000; // PostgREST's default row cap per request
 
 type Row = Record<string, unknown>;
 
-async function readAll(table: string, columns: string, orderBy: string): Promise<Row[]> {
+export async function readAll(table: string, columns: string, orderBy: string): Promise<Row[]> {
   const db = createAdminClient().schema('finance');
   const out: Row[] = [];
   for (let from = 0; ; from += PAGE) {
