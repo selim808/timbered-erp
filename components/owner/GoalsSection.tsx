@@ -18,6 +18,8 @@ interface GoalRow {
 
 function fmt(val: number | null): string {
   if (val === null || val === 0) return '';
+  // 1M and above in millions ("1M", "1.7M"); below that in thousands as before.
+  if (Math.abs(val) >= 999_500) return `${parseFloat((val / 1_000_000).toFixed(1))}M`;
   return Math.round(val / 1000).toLocaleString('en-GB');
 }
 
