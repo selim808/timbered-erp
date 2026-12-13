@@ -1,19 +1,11 @@
 import { NextResponse } from 'next/server';
 import { fetchOrders } from '@/lib/commerce/orders';
 import { fetchAdSpend } from '@/lib/meta';
-import { SALES_TGT } from '@/lib/salesTargets';
-
-const MKT_RATIO = 0.15;
-
-const MONTHS = Object.keys(SALES_TGT);
+import { MONTHS, planFor } from '@/lib/salesTargets';
 
 // Past years have no plan; they show actuals only, starting from the first
 // month the business wants on record.
 const HISTORY_START = { year: 2024, month: 10 };
-
-const GOALS = Object.entries(SALES_TGT).map(([month, salesTgt]) => ({
-  month, salesTgt, mktTgt: Math.round(salesTgt * MKT_RATIO),
-}));
 
 // Statuses that count towards the sales "actual" figure.
 const COUNTED = ['processing', 'completed'];
@@ -66,10 +58,11 @@ async function pastYear(year: number) {
     Promise.all(months.map(m => fetchMonthMeta(year, m))),
   ]);
 
+  const plan = planFor(year);
   const rows = months.map((m, i) => ({
     month:     MONTHS[m - 1],
-    salesTgt:  null,
-    mktTgt:    null,
+    salesTgt:  plan?.[m - 1].salesTgt ?? null,
+    mktTgt:    plan?.[m - 1].mktTgt ?? null,
     salesAct:  sumCounted(orders[i]),
     mktAct:    meta[i],
     breakdown: orders[i],
@@ -86,6 +79,15 @@ export async function GET(req: Request) {
   const monthCount = now.getMonth() + 1;
 
   const yearParam = new URL(req.url).searchParams.get('year');
+  if (yearParam && Number(yearParam) > curYear) {
+    // A future year: plan only, nothing has happened yet.
+    const year = Number(yearParam);
+    const plan = planFor(year);
+    if (!plan) return NextResponse.json({ error: `No plan for ${yearParam}` }, { status: 400 });
+    const rows = plan.map(g => ({ ...g, salesAct: null, mktAct: null, breakdown: null }));
+    return NextResponse.json({ rows, year });
+  }
+
   if (yearParam && Number(yearParam) !== curYear) {
     const year = Number(yearParam);
     if (!Number.isInteger(year) || year < HISTORY_START.year || year > curYear) {
@@ -104,7 +106,9 @@ export async function GET(req: Request) {
       Promise.all(Array.from({ length: monthCount }, (_, i) => fetchMonthMeta(curYear, i + 1))),
     ]);
 
-    const rows = GOALS.map((g, idx) => ({
+    const goals = planFor(curYear)
+      ?? MONTHS.map(month => ({ month, salesTgt: null, mktTgt: null }));
+    const rows = goals.map((g, idx) => ({
       ...g,
       salesAct:  idx < monthCount ? sumCounted(wcMonths[idx]) : null,
       mktAct:    idx < monthCount ? metaActuals[idx] : null,

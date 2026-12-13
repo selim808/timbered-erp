@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import LoadingDots from './LoadingDots';
+import { PLAN_YEARS } from '@/lib/salesTargets';
 
 interface StatusStat { status: string; count: number; total: number }
 
@@ -275,6 +276,41 @@ function LoadError({ msg }: { msg: string }) {
   );
 }
 
+/** An upcoming year's plan, collapsed until opened; fetched on first open. */
+function FutureYear({ year }: { year: number }) {
+  const [open, setOpen] = useState(false);
+  const [data, setData] = useState<GoalsData | null>(null);
+  const [errMsg, setErrMsg] = useState('');
+
+  const toggle = () => {
+    setOpen(o => !o);
+    if (!data && !errMsg) fetchGoals(year).then(setData).catch((e: Error) => setErrMsg(e.message));
+  };
+
+  return (
+    <div style={{ borderBottom: '1px solid #E8D9C4' }}>
+      <button
+        onClick={toggle}
+        aria-expanded={open}
+        style={{
+          width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px',
+          background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left',
+          fontSize: 13, fontWeight: 700, color: '#7A4610',
+        }}
+      >
+        <span style={{ display: 'inline-block', transition: 'transform .15s', transform: open ? 'rotate(90deg)' : 'none' }}>▸</span>
+        {year}
+        <span style={{ fontSize: 11, fontWeight: 500, color: '#7A6F65' }}>(plan)</span>
+      </button>
+      {open && (
+        errMsg ? <LoadError msg={errMsg} />
+          : !data ? <LoadingDots label={`Loading ${year}`} />
+          : <GoalsTable rows={data.rows} year={data.year} />
+      )}
+    </div>
+  );
+}
+
 /** A finished year, collapsed until opened. Its numbers are fetched by the parent. */
 function PastYear({ year, data, errMsg }: { year: number; data?: GoalsData; errMsg?: string }) {
   const [open, setOpen] = useState(false);
@@ -358,8 +394,11 @@ export default function GoalsSection() {
   const allLoaded = pastYears.every(y => past[y]);
   const failed = pastYears.filter(y => pastErr[y]);
 
+  const futureYears = PLAN_YEARS.filter(y => y > data.year).reverse();
+
   return (
     <>
+      {futureYears.map(y => <FutureYear key={y} year={y} />)}
       <GoalsTable rows={data.rows} year={data.year} />
       <div style={{ padding: '0 12px 12px', fontSize: 11, lineHeight: 1.5, color: '#7A6F65' }}>
         * Sales actual = orders <b>placed</b> in that month with status <b>processing</b> or{' '}
