@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import LoadingDots from './LoadingDots';
+import OrdersListModal from '@/components/shared/OrdersListModal';
 import { PLAN_YEARS } from '@/lib/salesTargets';
 
 interface StatusStat { status: string; count: number; total: number }
@@ -145,12 +146,39 @@ function Th({ children, span, rowSpan, muted, small, sticky, narrow }: {
   );
 }
 
+/** An order count that opens the list of those orders. */
+function CountLink({ count, onOpen, light }: { count: number; onOpen: () => void; light?: boolean }) {
+  if (!count) return <>{count}</>;
+  return (
+    <button
+      onClick={onOpen}
+      title="Show these orders"
+      style={{
+        background: 'none', border: 'none', padding: 0, font: 'inherit', cursor: 'pointer',
+        color: 'inherit', textDecoration: 'underline dotted', textUnderlineOffset: 3,
+        fontWeight: light ? 600 : 'inherit',
+      }}
+    >
+      {count.toLocaleString('en-GB')}
+    </button>
+  );
+}
+
 function BreakdownModal({ row, year, onClose }: { row: GoalRow; year: number; onClose: () => void }) {
+  // Orders list opened from a count: its title and the statuses it covers (null = all).
+  const [list, setList] = useState<{ title: string; statuses: string[] | null } | null>(null);
+
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !list) onClose(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [onClose, list]);
+
+  const monthKey = `${year}-${String(MONTH_NUM[row.month] ?? 1).padStart(2, '0')}`;
+  const listUrl = (statuses: string[] | null) =>
+    `/api/monthly/orders?month=${monthKey}&metric=placed${statuses ? `&status=${statuses.join(',')}` : ''}`;
+  const openList = (label: string, statuses: string[] | null) =>
+    setList({ title: `${label} — ${row.month} ${year}`, statuses });
 
   const stats   = row.breakdown ?? [];
   const placed  = stats.reduce((s, r) => s + r.total, 0);
@@ -175,6 +203,7 @@ function BreakdownModal({ row, year, onClose }: { row: GoalRow; year: number; on
   const num: React.CSSProperties  = { ...cell, textAlign: 'right', whiteSpace: 'nowrap' };
 
   return (
+    <>
     <div
       onClick={onClose}
       style={{
@@ -221,7 +250,7 @@ function BreakdownModal({ row, year, onClose }: { row: GoalRow; year: number; on
           <tbody>
             <tr style={{ background: '#F3FAF4', color: '#2a7a3b', fontWeight: 600 }}>
               <td style={cell}>Processing + completed</td>
-              <td style={num}>{cnCount.toLocaleString('en-GB')}</td>
+              <td style={num}><CountLink count={cnCount} onOpen={() => openList('Processing + completed', COUNTED)} /></td>
               <td style={num}>{fmtFull(cnTotal)}</td>
               <td style={num}>{pct(cnTotal)}</td>
             </tr>
@@ -231,14 +260,14 @@ function BreakdownModal({ row, year, onClose }: { row: GoalRow; year: number; on
                   {COUNTED.includes(s.status) && <span style={{ opacity: 0.5 }}>↳ </span>}
                   {statusLabel(s.status)}
                 </td>
-                <td style={num}>{s.count.toLocaleString('en-GB')}</td>
+                <td style={num}><CountLink count={s.count} onOpen={() => openList(statusLabel(s.status), [s.status])} /></td>
                 <td style={num}>{fmtFull(s.total)}</td>
                 <td style={num}>{pct(s.total)}</td>
               </tr>
             ))}
             <tr style={{ background: '#7A4610', color: '#fff', fontWeight: 600 }}>
               <td style={{ ...cell, borderBottom: 'none' }}>Placed (all statuses)</td>
-              <td style={{ ...num, borderBottom: 'none' }}>{orders.toLocaleString('en-GB')}</td>
+              <td style={{ ...num, borderBottom: 'none' }}><CountLink count={orders} onOpen={() => openList('Placed (all statuses)', null)} /></td>
               <td style={{ ...num, borderBottom: 'none' }}>{fmtFull(placed)}</td>
               <td style={{ ...num, borderBottom: 'none' }}>100%</td>
             </tr>
@@ -253,11 +282,13 @@ function BreakdownModal({ row, year, onClose }: { row: GoalRow; year: number; on
           </div>
           <div style={{ fontSize: 11, color: '#7A6F65', marginTop: 6, lineHeight: 1.5 }}>
             Cancelled ÷ all orders placed in {row.month}. Values are gross order totals
-            (incl. shipping &amp; tax); refunds are not deducted.
+            (incl. shipping &amp; tax); refunds are not deducted. Tap an order count to see the orders.
           </div>
         </div>
       </div>
     </div>
+    {list && <OrdersListModal title={list.title} url={listUrl(list.statuses)} onClose={() => setList(null)} />}
+    </>
   );
 }
 

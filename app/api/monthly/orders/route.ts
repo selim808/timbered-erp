@@ -20,7 +20,9 @@ function daysInMonth(year: number, month: number): number {
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const month  = searchParams.get('month');   // YYYY-MM
-  const metric = searchParams.get('metric');  // created | completed | cancelled
+  const metric = searchParams.get('metric');  // created | placed | completed | cancelled
+  // For "placed": optional comma-separated statuses; all statuses when left out.
+  const statuses = searchParams.get('status')?.split(',').filter(Boolean) ?? null;
 
   if (!month || !metric) {
     return NextResponse.json({ error: 'Missing month or metric' }, { status: 400 });
@@ -43,6 +45,9 @@ export async function GET(request: Request) {
     if (metric === 'created') {
       raw = await fetchOrders({ after, before });
       raw = raw.filter(o => ['completed', 'cancelled', 'processing'].includes(o.status));
+    } else if (metric === 'placed') {
+      raw = await fetchOrders({ after, before });
+      if (statuses) raw = raw.filter(o => statuses.includes(o.status));
     } else if (metric === 'completed') {
       raw = await fetchOrders({ status: 'completed', modifiedAfter: after, modifiedBefore: before });
       raw = raw.filter(o => o.date_completed?.slice(0, 7) === month);
