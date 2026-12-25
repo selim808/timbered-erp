@@ -119,6 +119,7 @@ export default function OrderDetailSheet({ title, rows, order, onClose, onBack }
         .od-contact-btn { display:inline-flex; align-items:center; gap:4px; font-size:11px; font-weight:700; border-radius:20px; padding:4px 12px; text-decoration:none; border:none; cursor:pointer; flex-shrink:0; }
         .od-contact-btn.wa { background:#25D366; color:#fff; }
         .od-contact-btn.call { background:#f0e8e0; color:#7A4610; }
+        .od-contact-btn.shopify { background:#5E8E3E; color:#fff; }
         .od-table { width:100%; border-collapse:collapse; font-size:11px; }
         .od-table th { text-align:left; color:#aaa; font-weight:700; font-size:10px; text-transform:uppercase; padding:4px 6px; border-bottom:1px solid #f0e8e0; }
         .od-table td { padding:5px 6px; border-bottom:1px solid #f8f4f0; vertical-align:top; }
@@ -165,6 +166,10 @@ export default function OrderDetailSheet({ title, rows, order, onClose, onBack }
                         target="_blank" rel="noreferrer">WA</a>
                       <a className="od-contact-btn call"
                         href={`tel:${detailOrder.customerPhone.replace(/\D/g, '')}`}>Call</a>
+                      {detailOrder.shopifyUrl && (
+                        <a className="od-contact-btn shopify" href={detailOrder.shopifyUrl}
+                          target="_blank" rel="noreferrer">Shopify</a>
+                      )}
                     </div>
                   </>
                 )}

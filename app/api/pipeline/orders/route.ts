@@ -33,6 +33,8 @@ export interface PipelineOrder {
   customerNote: string;
   total: number;
   daysOpen: number;
+  /** Shopify admin page of the order (Shopify orders only). */
+  shopifyUrl?: string;
   // Set only for the After-Sales / Follow-up (completed orders) feed:
   completedDaysAgo?: number; // days since the order was completed
   leadTimeDays?: number;     // days from order creation to completion

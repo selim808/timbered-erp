@@ -10,6 +10,14 @@ export const EG_STATES: Record<string, string> = {
   '26':'South Sinai','27':'Suez',
 };
 
+/** The order's page in Shopify admin, for Shopify orders whose id we know. */
+export function shopifyAdminUrl(o: CommerceOrder): string | undefined {
+  const shop = process.env.SHOPIFY_SHOP;
+  const num = o.gid?.match(/(\d+)$/)?.[1];
+  if (o.source !== 'shopify' || !shop || !num) return undefined;
+  return `https://admin.shopify.com/store/${shop}/orders/${num}`;
+}
+
 /** Order-level fields shared by every pipeline view (line items are built per caller). */
 export function mapOrderBase(o: CommerceOrder, referenceDateIso: string) {
   const daysOpen = Math.floor((Date.now() - new Date(referenceDateIso).getTime()) / 86400000);
@@ -27,5 +35,6 @@ export function mapOrderBase(o: CommerceOrder, referenceDateIso: string) {
     customerNote: o.customer_note,
     total: parseFloat(o.total || '0'),
     daysOpen,
+    shopifyUrl: shopifyAdminUrl(o),
   };
 }
