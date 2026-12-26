@@ -1,0 +1,41 @@
+'use client';
+
+import { useState } from 'react';
+import { days, dueIn, rank, useProd, type Issue, type Line } from './core';
+import { BoxSheet, Go, IssueSheet, LineTags, Thumb, colorOf } from './ui';
+
+export default function Today() {
+  const { d, t, boxes, me, pname, phase, go, open, act, line, lang } = useProd(), [tab, setTab] = useState(''), [all, setAll] = useState(false);
+  const sum = (f: (b: (typeof boxes)[0]) => boolean) => boxes.filter(f).reduce((s, b) => s + b.items.length, 0);
+  const rel = new Set(d.batches.filter(b => b.status === 'released').map(b => b.id)), live = d.lines.filter(l => rel.has(l.batch) && d.items.some(i => i.line === l.id && i.phase !== 'shipping'));
+  const queue = sum(b => b.queue && rel.has(b.line.batch)), ready = sum(b => b.phase === 'shipping'), prod = sum(b => !b.queue && b.phase !== 'shipping'), going = sum(b => b.st === 'ongoing' && b.phase !== 'shipping');
+  const late = live.filter(l => (dueIn(l, d.today) ?? 99) <= 3).sort((a, b) => rank(a, d.today) - rank(b, d.today)), lateN = late.filter(l => dueIn(l, d.today)! < 0).length;
+  const stuck = boxes.filter(b => !b.queue && b.phase !== 'shipping' && b.items.length).map(b => ({ b, n: days(b.items.map(i => i.since).filter(Boolean).sort()[0] ?? b.line.last, d.today) })).filter(x => x.n >= 3).sort((a, b) => b.n - a.n);
+  const outs = d.outside.filter(o => o.status === 'sent').flatMap(o => o.lines.filter(x => x.back < x.qty).map(x => ({ o, x })));
+  const check = boxes.filter(b => b.st === 'check'), hold = boxes.filter(b => b.st === 'hold'), same = (k: string[]) => { const m = new Map<string, { i: Issue; ids: number[] }>(); d.issues.filter(i => k.includes(i.kind)).forEach(i => { const x = `${i.line}|${i.body}`, g = m.get(x); if (g) g.ids.push(i.id); else m.set(x, { i, ids: [i.id] }); }); return [...m.values()]; }, block = same(['blocker']), acts = same(['action', 'request']), need = check.length + block.length + acts.length + hold.length;
+  const row = (l: Line, s: React.ReactNode, k: string, on = () => go('lines', { line: l.id })) => <button key={k} type="button" className="item" onClick={on}><Thumb l={l} /><div><div className="t">{l.name}</div><div className="s">{l.batch} · L{l.no} · {s}</div></div><LineTags l={l} /></button>;
+  const tabs: [string, string, React.ReactNode[]][] = ([['late', t('Late or due soon'), late.map(l => row(l, d.items.filter(i => i.line === l.id).length + ' ' + t('pieces'), 'a' + l.id))],
+    ['stuck', t('Stuck 3+ days'), stuck.map(x => row(x.b.line, <>{phase(x.b.phase)} · <b>{t('{n} days', { n: x.n })}</b></>, x.b.key, () => open(<BoxSheet box={x.b} />)))],
+    ['out', t('At outside workshops'), outs.map(({ o, x }) => row(line(x.line)!, `${o.shop} · ${phase(x.phase)} · ${x.qty - x.back}`, 'o' + x.id, () => go('outside')))]] as [string, string, React.ReactNode[]][]).filter(x => x[2].length);
+  const cur = tabs.find(x => x[0] === tab) ?? tabs[0], h = new Date().getHours();
+  const tile = (n: number, a: string, s: string, c: string, on: () => void) => <button type="button" className={`htile ${c}`} onClick={on}><b>{n}</b><span>{a}</span><small>{s}</small></button>;
+  return <>
+    <div className="vhead"><h2>{t(h < 12 ? 'Good morning' : 'Good afternoon')}{lang === 'ar' ? '، ' : ', '}{me ? pname(me.id) : ''}</h2><span className="hint">{new Date().toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</span><span className="sp" /><button className="btn sm" type="button" onClick={() => open(<IssueSheet />)}>＋ {t('Problem or note')}</button></div>
+    <div className="htiles">{tile(prod, t('in production'), t('{a} in progress · {b} waiting', { a: going, b: prod - going }), '', () => go('board'))}{tile(queue, t('not started yet'), '', '', () => go('board'))}{tile(ready, t('ready to ship'), '', 'ok', () => go('lists', { l: 'ship' }))}{tile(lateN, t('late lines'), t('{n} due in 3 days', { n: late.length - lateN }), lateN ? 'bad' : '', () => setTab('late'))}</div>
+    {need > 0 && <section className="panel"><h3>{t('Needs you')}<span className="c">{need}</span></h3><div className="list">
+      {check.map(b => <button key={b.key} type="button" className="item" onClick={() => open(<BoxSheet box={b} />)}><Thumb l={b.line} /><div><div className="t">{b.line.name}</div><div className="s">{phase(b.phase)} · {b.line.batch} L{b.line.no}</div></div><span className="tag info">{t('Check {n}', { n: b.items.length })}</span></button>)}
+      {hold.map(b => <button key={b.key} type="button" className="item" onClick={() => open(<BoxSheet box={b} />)}><Thumb l={b.line} /><div><div className="t">{b.line.name}</div><div className="s">{phase(b.phase)} · {b.line.batch} L{b.line.no}</div></div><span className="tag warn">⏸ {t('Hold')} {b.items.length}</span></button>)}
+      {[...block, ...acts].slice(0, all ? 99 : 5).map(({ i, ids }) => { const l = i.line ? line(i.line) : undefined; return <div key={i.id} className="item">{l ? <Thumb l={l} /> : <span className="tag bad">!</span>}<div><div className="t" dir="auto">{l ? l.name + ': ' : ''}{i.body}{ids.length > 1 && <span className="hint"> × {ids.length}</span>}</div><div className="s">{i.kind === 'blocker' ? <span className="tag bad">{t('Blocker')}</span> : <span className="tag acc">{t('Action')}</span>} {i.to ? pname(i.to) + ' · ' : ''}{t('{n} days', { n: days(i.at, d.today) })} {l && <button className="link" type="button" onClick={() => go('lines', { line: l.id })}>{t('Open line')}</button>}</div></div><Go cls="sm" on={() => act('issue_done', { ids }, t('Solved'))}>{t('Solved')}</Go></div>; })}
+      {block.length + acts.length > 5 && <button className="link" type="button" onClick={() => setAll(!all)}>{all ? t('Show less') : t('Show all {n}', { n: block.length + acts.length })}</button>}</div></section>}
+    <section className="panel"><h3>{t('Workshop now')}</h3><div className="flow">{d.phases.filter(p => p.code !== 'shipping').map(p => { const xs = boxes.filter(b => b.phase === p.code && !b.queue), n = (s: string) => xs.filter(b => b.st === s).reduce((a, b) => a + b.items.length, 0); if (p.optional && !xs.length) return null; const who = [...new Set(xs.filter(b => b.st === 'ongoing').flatMap(b => b.items.flatMap(i => i.who ?? [])))].map(pname);
+      return <button key={p.code} type="button" className="fstep" style={colorOf(p.code)} onClick={() => go('board', { ph: p.code })}><span className="fn">{phase(p.code)}</span><b>{n('ongoing')}</b><small>{t('in progress')}</small><small>{n('waiting')} {t('waiting')}{n('check') ? ` · ${n('check')} ${t('to check')}` : ''}</small><small>{who.slice(0, 2).join(', ')}{who.length > 2 ? ` +${who.length - 2}` : ''}</small></button>; })}
+      <button type="button" className="fstep" style={colorOf('shipping')} onClick={() => go('lists', { l: 'ship' })}><span className="fn">{t('Ready to ship')}</span><b>{ready}</b><small>{t('pieces')}</small></button></div></section>
+    {cur && <section className="panel"><h3>{t('Watch list')}</h3><div className="chips scroll">{tabs.map(x => <button key={x[0]} type="button" className="chip" aria-pressed={x === cur} onClick={() => { setTab(x[0]); }}>{x[1]} <b>{x[2].length}</b></button>)}</div><Short key={cur[0]} xs={cur[2]} /></section>}
+    {d.moves.length > 0 && <section className="panel"><h3>{t("Today's moves")}<span className="c">{d.moves.length}</span></h3><Short xs={d.moves.map(m => { const l = line(m.line); return l ? <div key={m.id} className="item"><Thumb l={l} /><div><div className="t">{l.name}</div><div className="s">{phase(m.phase)} · {t(m.what)}{m.qty < 0 ? ` (${t('taken back')})` : ''} · {m.by}</div></div><span className="hint num">{new Date(m.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span></div> : null; }).filter(Boolean)} /></section>}
+  </>;
+}
+export function Short({ xs, n = 5 }: { xs: React.ReactNode[]; n?: number }) {
+  const { t } = useProd(), [all, setAll] = useState(false);
+  if (!xs.length) return <div className="hint">{t('Nothing here.')}</div>;
+  return <><div className="list">{all ? xs : xs.slice(0, n)}</div>{xs.length > n && <button type="button" className="link" onClick={() => setAll(!all)}>{all ? t('Show less') : t('Show all {n}', { n: xs.length })}</button>}</>;
+}
