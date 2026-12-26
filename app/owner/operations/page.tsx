@@ -107,6 +107,12 @@ const sections: Section[] = [
         ),
       },
       {
+        label: 'Production (new)',
+        description: 'Board, batches, pieces, quality checks, lists and shipments on the new database',
+        href: '/owner/production',
+        ready: true,
+      },
+      {
         label: 'Production Kanban',
         description: 'Visual board of orders across production phases',
         href: '/owner/operations/production-kanban',
