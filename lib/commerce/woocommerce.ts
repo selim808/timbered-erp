@@ -22,6 +22,13 @@ interface RawWcOrder {
   meta_data?: { key: string; value: unknown }[];
 }
 
+/** The store page of a Woo product: WordPress resolves ?post_type=product&p=<id> to it. */
+function wooProductUrl(id: number): string | undefined {
+  const base = process.env.WC_BASE_URL;
+  if (!base || !id) return undefined;
+  try { return `${new URL(base).origin}/?post_type=product&p=${id}`; } catch { return undefined; }
+}
+
 const KNOWN: CommerceStatus[] = ['processing', 'completed', 'cancelled', 'on-hold', 'pending'];
 
 function mapStatus(status: string): CommerceStatus {
@@ -75,6 +82,7 @@ function normalize(o: RawWcOrder): CommerceOrder {
       total: li.total ?? '0',
       sku: li.sku ?? '',
       image: li.image?.src ? { src: li.image.src } : null,
+      url: wooProductUrl(li.product_id),
     })),
     // Same kanban data as Shopify orders, kept in order meta (Custom Fields).
     kanban: parseKanban(metaOf(o, WC_META.phase)),

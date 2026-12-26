@@ -14,7 +14,7 @@ const LINE_ITEMS_FRAGMENT = `
           id title quantity currentQuantity sku
           variant { id }
           product {
-            id
+            id handle
             featuredImage { url }
             metafield(namespace: "timbered", key: "product_id") { value }
           }
@@ -69,6 +69,7 @@ interface RawLineItem {
   variant: { id: string } | null;
   product: {
     id: string;
+    handle: string | null;
     featuredImage: { url: string } | null;
     metafield: { value: string } | null;
   } | null;
@@ -191,6 +192,10 @@ function mapLineItem(li: RawLineItem, idx: number, cancelled: boolean): Commerce
     price,
     total: String(price * qty),
     sku: li.sku ?? '',
+    // The myshopify address forwards to the store's own domain.
+    url: li.product?.handle && process.env.SHOPIFY_SHOP
+      ? `https://${process.env.SHOPIFY_SHOP}.myshopify.com/products/${li.product.handle}`
+      : undefined,
     image: li.image?.url
       ? { src: li.image.url }
       : li.product?.featuredImage?.url

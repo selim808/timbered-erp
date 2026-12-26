@@ -93,6 +93,7 @@ export async function GET() {
         price: li.price,
         total: parseFloat(li.total) || 0,
         imageUrl: li.image?.src ?? '',
+        productUrl: li.url,
         phase: o.kanban?.[String(li.id)]?.phase ?? '',
         stock: stockOf(stockIndex, li),
         orderedQty: li.quantity,

@@ -40,7 +40,7 @@ function fmtSpan(ms: number) {
 
 interface Props {
   orderNumber: string;
-  item: { id: number; name: string; quantity: number; phase: string };
+  item: { id: number; name: string; quantity: number; phase: string; productUrl?: string };
   onClose: () => void;
 }
 
@@ -77,6 +77,7 @@ export default function ItemJourney({ orderNumber, item, onClose }: Props) {
         .ij-head { background:#7A4610; color:#fff; padding:12px 16px; display:flex; align-items:flex-start; gap:10px; }
         .ij-title { flex:1; min-width:0; }
         .ij-title b { display:block; font-size:15px; }
+        .ij-link { display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; margin-left:6px; border-radius:50%; background:rgba(255,255,255,.18); color:#fff; vertical-align:middle; }
         .ij-title span { font-size:11px; opacity:.85; }
         .ij-close { background:none; border:none; color:#fff; font-size:22px; line-height:1; cursor:pointer; padding:0 2px; }
         .ij-sum { display:flex; gap:8px; flex-wrap:wrap; padding:10px 16px; border-bottom:1px solid #f0e8e0; font-size:12px; color:#7A6F65; }
@@ -97,7 +98,19 @@ export default function ItemJourney({ orderNumber, item, onClose }: Props) {
       <div className="ij-box" onClick={e => e.stopPropagation()}>
         <div className="ij-head">
           <div className="ij-title">
-            <b>{item.name}</b>
+            <b>
+              {item.name}
+              {item.productUrl && (
+                <a className="ij-link" href={item.productUrl} target="_blank" rel="noreferrer"
+                  title="Open the product page" aria-label="Open the product page">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor"
+                    strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M14 4h6v6" /><path d="M20 4l-9 9" />
+                    <path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+                  </svg>
+                </a>
+              )}
+            </b>
             <span>Order {orderNumber} · ×{item.quantity} · now in {journey?.phase || item.phase || '—'}</span>
           </div>
           <button className="ij-close" onClick={onClose} aria-label="Close">×</button>

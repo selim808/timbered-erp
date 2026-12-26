@@ -14,6 +14,8 @@ export interface PipelineLineItem {
   price: number;
   total: number;
   imageUrl: string;
+  /** The product's page on the online store, when known. */
+  productUrl?: string;
   phase: string;
   stock: number;
   orderedQty: number;
@@ -92,6 +94,7 @@ export async function GET() {
         price: parseFloat(li.price ?? '0'),
         total: parseFloat(li.total ?? '0'),
         imageUrl: li.image?.src ?? '',
+        productUrl: li.url,
         phase: itemPhaseOf(o, li.id)?.phase ?? startName,
         stock: stockOf(stockIndex, li),
         orderedQty: orderedQtyMap.get(li.product_id) ?? li.quantity,

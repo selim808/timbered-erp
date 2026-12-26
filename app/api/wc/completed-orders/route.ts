@@ -62,6 +62,7 @@ export async function GET(req: Request) {
         price: parseFloat(li.price ?? '0'),
         total: parseFloat(li.total ?? '0'),
         imageUrl: li.image?.src ?? '',
+        productUrl: li.url,
         phase: itemPhaseOf(o, li.id)?.phase ?? '',
         stock: stockOf(stockIndex, li),
         orderedQty: li.quantity ?? 0,

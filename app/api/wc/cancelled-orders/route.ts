@@ -60,6 +60,7 @@ export async function GET(req: Request) {
         price: parseFloat(li.price ?? '0'),
         total: parseFloat(li.total ?? '0'),
         imageUrl: li.image?.src ?? '',
+        productUrl: li.url,
         // Whatever phase the item reached before it was cancelled; blank when it
         // never entered the pipeline, since "cancelled" is not a phase itself.
         phase: itemPhaseOf(o, li.id)?.phase ?? '',

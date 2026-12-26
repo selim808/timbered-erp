@@ -65,6 +65,7 @@ export async function GET(req: Request) {
         quantity: li.quantity,
         total: parseFloat(li.total ?? '0'),
         imageUrl: li.image?.src ?? '',
+        productUrl: li.url,
       })),
     }));
 

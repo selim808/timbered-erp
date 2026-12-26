@@ -15,6 +15,8 @@ export interface CommerceLineItem {
   total: string;
   sku: string;
   image: { src: string } | null;
+  /** The product's page on the online store, when known. */
+  url?: string;
 }
 
 export interface CommerceAddress {
