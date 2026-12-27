@@ -45,7 +45,8 @@ export async function GET(req: Request) {
     // Merged across storefronts, so paging happens in memory rather than on a
     // single platform's cursor.
     const all = await fetchOrders({ status: 'cancelled' });
-    all.sort((a, b) => b.date_modified.localeCompare(a.date_modified));
+    const cancelledAt = (o: { date_cancelled: string | null; date_modified: string }) => o.date_cancelled ?? o.date_modified;
+    all.sort((a, b) => cancelledAt(b).localeCompare(cancelledAt(a)));
 
     const total = all.length;
     const totalPages = Math.max(1, Math.ceil(total / PER_PAGE));
@@ -54,7 +55,7 @@ export async function GET(req: Request) {
     const orders: CancelledOrder[] = pageRows.map((o: any) => ({
       id: o.id,
       number: o.number,
-      dateCancelled: o.date_modified,
+      dateCancelled: cancelledAt(o),
       customerName: cleanName(o.billing?.first_name ?? '', o.billing?.last_name ?? ''),
       customerPhone: o.billing?.phone ?? '',
       total: parseFloat(o.total ?? '0'),

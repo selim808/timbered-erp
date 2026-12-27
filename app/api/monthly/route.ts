@@ -127,7 +127,8 @@ export async function GET() {
       const status    = order.status;
       const createdDs = dateSlice(order.date_created);
       const compDs    = dateSlice(order.date_completed);
-      const modDs     = dateSlice(order.date_modified);
+      // Shopify records when it was cancelled; Woo doesn't, so date_cancelled falls back to date_modified.
+      const cancDs    = dateSlice(order.date_cancelled ?? order.date_modified);
       const val       = parseFloat(order.total) || 0;
 
       if (['completed', 'cancelled', 'processing'].includes(status) && createdDs) {
@@ -146,12 +147,11 @@ export async function GET() {
         getOrAddWeek(me, sundayOf(compDs)).completed += val;
       }
 
-      if (status === 'cancelled' && modDs) {
-        const me = ensureMonth(monthMap, monthKey(modDs));
+      if (status === 'cancelled' && cancDs) {
+        const me = ensureMonth(monthMap, monthKey(cancDs));
         me.cancelled += val;
-        // Shopify records when it was cancelled; Woo doesn't, so date_cancelled falls back to date_modified.
         me.cancelledByDuration[durationBucket(order.date_created, order.date_cancelled ?? order.date_modified)] += val;
-        getOrAddWeek(me, sundayOf(modDs)).cancelled += val;
+        getOrAddWeek(me, sundayOf(cancDs)).cancelled += val;
       }
     }
 

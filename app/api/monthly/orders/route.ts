@@ -52,8 +52,10 @@ export async function GET(request: Request) {
       raw = await fetchOrders({ status: 'completed', modifiedAfter: after, modifiedBefore: before });
       raw = raw.filter(o => o.date_completed?.slice(0, 7) === month);
     } else if (metric === 'cancelled') {
-      raw = await fetchOrders({ status: 'cancelled', modifiedAfter: after, modifiedBefore: before });
-      raw = raw.filter(o => o.date_modified?.slice(0, 7) === month);
+      // Updated since the start, then kept by cancel time: an order cancelled this
+      // month may have been edited after it, which moves its last-modified date on.
+      raw = await fetchOrders({ status: 'cancelled', modifiedAfter: after });
+      raw = raw.filter(o => (o.date_cancelled ?? o.date_modified)?.slice(0, 7) === month);
     } else {
       return NextResponse.json({ error: 'Invalid metric' }, { status: 400 });
     }

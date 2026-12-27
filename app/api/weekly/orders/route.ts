@@ -43,7 +43,13 @@ export async function GET(request: Request) {
         return d >= rangeStart && d <= rangeEnd;
       });
     } else if (metric === 'cancelled') {
-      raw = await fetchOrders({ status: 'cancelled', modifiedAfter: after, modifiedBefore: before });
+      // Updated since the start, then kept by cancel time: an order cancelled in the
+      // range may have been edited after it, which moves its last-modified date on.
+      raw = await fetchOrders({ status: 'cancelled', modifiedAfter: after });
+      raw = raw.filter(o => {
+        const d = (o.date_cancelled ?? o.date_modified)?.slice(0, 10) ?? '';
+        return d >= rangeStart && d <= rangeEnd;
+      });
     } else {
       return NextResponse.json({ error: 'Invalid metric' }, { status: 400 });
     }
