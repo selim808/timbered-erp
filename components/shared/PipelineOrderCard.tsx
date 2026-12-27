@@ -29,9 +29,20 @@ export function daysBadgeClass(days: number) {
   return 'poc-days';
 }
 
+/**
+ * A phone number in the international form wa.me needs (Egypt by default):
+ * 01098760945, +20 109 876 0945, 00201098760945, 1098760945 and Arabic-Indic
+ * digits (٠١٠…) all become 201098760945.
+ */
 export function waPhone(raw: string) {
-  let p = raw.replace(/[^0-9]/g, '');
-  if (p.startsWith('0')) p = '20' + p.slice(1);
+  let p = raw
+    .replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x0660))   // Arabic-Indic digits
+    .replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x06F0))   // Persian digits
+    .replace(/[^0-9]/g, '');
+  if (p.startsWith('00')) p = p.slice(2);                        // 00 international prefix
+  if (p.startsWith('200') && p.length === 13) p = '20' + p.slice(3); // +20 0109… typed with the 0
+  else if (p.startsWith('0')) p = '20' + p.slice(1);             // local 01…
+  else if (p.length === 10 && p.startsWith('1')) p = '20' + p;   // 109… missing its 0
   return p;
 }
 
