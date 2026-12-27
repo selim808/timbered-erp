@@ -4,6 +4,10 @@ import { useEffect, useState } from 'react';
 import ItemJourney from './ItemJourney';
 import { PhaseSelect, waPhone } from './PipelineOrderCard';
 import { buildWaMessage, certUrl } from '@/lib/waMessages';
+import { clearFeedCache } from '@/lib/ordersFeedCache';
+
+// Tapping WA on a completed order sends the follow-up, so its items move here.
+const FOLLOWUP_SENT_PHASE = 'Follow-up Sent';
 import type { PipelineOrder, PipelineLineItem } from '@/app/api/pipeline/orders/route';
 import { getPhaseGroups, getPhases, onPhasesUpdated } from '@/lib/phaseCache';
 
@@ -31,10 +35,17 @@ function fmtCancelTime(iso: string) {
  * WA link with the message that fits the order, as on the After-sales tabs:
  * cancelled → win-back (retention); completed → feedback + guarantee certificate link.
  */
+function isCancelled(o: PipelineOrder) {
+  return o.status === 'cancelled' || !!o.cancelledAt || o.cancelledDaysAgo != null;
+}
+function isCompleted(o: PipelineOrder) {
+  return !isCancelled(o) && (o.status === 'completed' || !!o.warrantyCode);
+}
+
 function waHref(o: PipelineOrder): string {
   const base = `https://wa.me/${waPhone(o.customerPhone)}`;
-  const cancelled = o.status === 'cancelled' || !!o.cancelledAt || o.cancelledDaysAgo != null;
-  const completed = !cancelled && (o.status === 'completed' || !!o.warrantyCode);
+  const cancelled = isCancelled(o);
+  const completed = isCompleted(o);
   const msg = cancelled ? buildWaMessage('retention', true, false)
     : completed ? buildWaMessage('feedback', true, false, certUrl(o.warrantyCode))
     : '';
@@ -92,6 +103,33 @@ export default function OrderDetailSheet({ title, rows, order, onClose, onBack }
     } finally {
       setSavingItem(null);
     }
+  }
+
+  // WA on a completed order: move every item to Follow-up Sent, as the Follow-up tab does.
+  async function markFollowupSent(o: PipelineOrder) {
+    if (!isCompleted(o)) return;
+    setPhaseError('');
+    const failed: string[] = [];
+    for (const li of o.lineItems) {
+      const prev = phaseEdits[li.id] ?? li.phase ?? '';
+      if (prev === FOLLOWUP_SENT_PHASE) continue;
+      setPhaseEdits(e => ({ ...e, [li.id]: FOLLOWUP_SENT_PHASE }));
+      try {
+        const res = await fetch(`/api/pipeline/orders/${o.id}/phase`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ lineItemId: String(li.id), phase: FOLLOWUP_SENT_PHASE }),
+        });
+        if (!res.ok) throw new Error();
+      } catch {
+        setPhaseEdits(e => ({ ...e, [li.id]: prev }));
+        failed.push(li.name);
+      }
+    }
+    if (failed.length) setPhaseError(`Couldn't mark as ${FOLLOWUP_SENT_PHASE}: ${failed.join(', ')}`);
+    // The After-sales tabs keep cached pages; drop them so the order shows in its new tab.
+    clearFeedCache('completed');
+    clearFeedCache('followupSent');
   }
 
   const showBack = isDirectMode ? !!onBack : !!(detailOrder || onBack);
@@ -178,6 +216,7 @@ export default function OrderDetailSheet({ title, rows, order, onClose, onBack }
                     <div className="od-contact">
                       <a className="od-contact-btn wa"
                         href={waHref(detailOrder)}
+                        onClick={() => void markFollowupSent(detailOrder)}
                         target="_blank" rel="noreferrer">WA</a>
                       <a className="od-contact-btn call"
                         href={`tel:${detailOrder.customerPhone.replace(/\D/g, '')}`}>Call</a>
@@ -239,7 +278,7 @@ export default function OrderDetailSheet({ title, rows, order, onClose, onBack }
                               onChange={v => void changePhase(detailOrder, li, v)} />
                           </td>
                         ) : (
-                          <td style={{ color: '#aaa', fontSize: 11 }}>{li.phase || '—'}</td>
+                          <td style={{ color: '#aaa', fontSize: 11 }}>{(phaseEdits[li.id] ?? li.phase) || '—'}</td>
                         )}
                       </tr>
                     ))}
