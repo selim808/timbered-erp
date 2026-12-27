@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import ItemJourney from './ItemJourney';
-import { PhaseSelect } from './PipelineOrderCard';
+import { PhaseSelect, waPhone } from './PipelineOrderCard';
+import { buildWaMessage } from '@/lib/waMessages';
 import type { PipelineOrder, PipelineLineItem } from '@/app/api/pipeline/orders/route';
 import { getPhaseGroups, getPhases, onPhasesUpdated } from '@/lib/phaseCache';
 
@@ -162,7 +163,9 @@ export default function OrderDetailSheet({ title, rows, order, onClose, onBack }
                     <div className="od-val">{detailOrder.customerPhone}</div>
                     <div className="od-contact">
                       <a className="od-contact-btn wa"
-                        href={`https://wa.me/${detailOrder.customerPhone.replace(/\D/g, '')}`}
+                        href={`https://wa.me/${waPhone(detailOrder.customerPhone)}${(detailOrder.status === 'cancelled' || detailOrder.cancelledAt || detailOrder.cancelledDaysAgo != null)
+                          // Cancelled: open WhatsApp with the win-back (retention) message, as on the Cancelled tab.
+                          ? `?text=${encodeURIComponent(buildWaMessage('retention', true, false))}` : ''}`}
                         target="_blank" rel="noreferrer">WA</a>
                       <a className="od-contact-btn call"
                         href={`tel:${detailOrder.customerPhone.replace(/\D/g, '')}`}>Call</a>
