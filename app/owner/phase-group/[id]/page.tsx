@@ -5,7 +5,7 @@ import { useParams } from 'next/navigation';
 import type { PipelineOrder, PipelineLineItem } from '@/app/api/pipeline/orders/route';
 import PipelineOrderList, { PhaseGroup, Phase, fmtPrice, waPhone } from '@/components/shared/PipelineOrderCard';
 import OrderDetailSheet from '@/components/shared/OrderDetailSheet';
-import { buildWaMessage, type WaTemplate } from '@/lib/waMessages';
+import { buildWaMessage, certUrl, type WaTemplate } from '@/lib/waMessages';
 import ProductPopup from '@/components/shared/ProductPopup';
 import { getPhaseGroups, getPhases, onPhasesUpdated } from '@/lib/phaseCache';
 import { PREDEFINED_PHASE_GROUPS, PREDEFINED_PHASES } from '@/data/phases';
@@ -47,11 +47,7 @@ const CANCELLED_TAB     = 'Cancelled';
 const WA_CERT_KEY = 'tg_wa_cert';
 
 /** Public link to an order's guarantee certificate (see app/g/[code]). */
-function certUrlFor(o: PipelineOrder): string | undefined {
-  if (!o.warrantyCode) return undefined;
-  const base = process.env.NEXT_PUBLIC_SITE_URL || window.location.origin;
-  return `${base}/g/${o.warrantyCode}`;
-}
+const certUrlFor = (o: PipelineOrder) => certUrl(o.warrantyCode);
 
 export default function PhaseGroupPage() {
   const { id } = useParams<{ id: string }>();

@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import ItemJourney from './ItemJourney';
 import { PhaseSelect, waPhone } from './PipelineOrderCard';
-import { buildWaMessage } from '@/lib/waMessages';
+import { buildWaMessage, certUrl } from '@/lib/waMessages';
 import type { PipelineOrder, PipelineLineItem } from '@/app/api/pipeline/orders/route';
 import { getPhaseGroups, getPhases, onPhasesUpdated } from '@/lib/phaseCache';
 
@@ -25,6 +25,20 @@ function fmtCancelTime(iso: string) {
   return new Date(iso).toLocaleString('en-GB', {
     timeZone: 'Africa/Cairo', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
   });
+}
+
+/**
+ * WA link with the message that fits the order, as on the After-sales tabs:
+ * cancelled → win-back (retention); completed → feedback + guarantee certificate link.
+ */
+function waHref(o: PipelineOrder): string {
+  const base = `https://wa.me/${waPhone(o.customerPhone)}`;
+  const cancelled = o.status === 'cancelled' || !!o.cancelledAt || o.cancelledDaysAgo != null;
+  const completed = !cancelled && (o.status === 'completed' || !!o.warrantyCode);
+  const msg = cancelled ? buildWaMessage('retention', true, false)
+    : completed ? buildWaMessage('feedback', true, false, certUrl(o.warrantyCode))
+    : '';
+  return msg ? `${base}?text=${encodeURIComponent(msg)}` : base;
 }
 
 function statusStyle(s: string): { background: string; color: string } {
@@ -163,9 +177,7 @@ export default function OrderDetailSheet({ title, rows, order, onClose, onBack }
                     <div className="od-val">{detailOrder.customerPhone}</div>
                     <div className="od-contact">
                       <a className="od-contact-btn wa"
-                        href={`https://wa.me/${waPhone(detailOrder.customerPhone)}${(detailOrder.status === 'cancelled' || detailOrder.cancelledAt || detailOrder.cancelledDaysAgo != null)
-                          // Cancelled: open WhatsApp with the win-back (retention) message, as on the Cancelled tab.
-                          ? `?text=${encodeURIComponent(buildWaMessage('retention', true, false))}` : ''}`}
+                        href={waHref(detailOrder)}
                         target="_blank" rel="noreferrer">WA</a>
                       <a className="od-contact-btn call"
                         href={`tel:${detailOrder.customerPhone.replace(/\D/g, '')}`}>Call</a>

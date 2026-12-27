@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { fetchOrderById } from '@/lib/commerce/orders';
 import { mapOrderBase } from '@/lib/commerce/map';
+import { warrantyCode } from '@/lib/warrantyLink';
 import { itemPhaseOf } from '@/lib/phases/kanban';
 import { getStockIndex, stockOf } from '@/lib/stock';
 import type { PipelineOrder } from '@/app/api/pipeline/orders/route';
@@ -22,6 +23,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       status: o.status,
       orderedAt: o.date_created,
       ...(o.status === 'completed' && o.date_completed ? { completedAt: o.date_completed } : {}),
+      // Signed code for the public guarantee page, sent in the completed-order WA message.
+      ...(o.status === 'completed' ? { warrantyCode: warrantyCode(String(o.number || o.id)) } : {}),
       ...(cancelledAt ? {
         cancelledAt,
         daysToCancel: Math.max(0, Math.floor((new Date(cancelledAt).getTime() - new Date(o.date_created).getTime()) / DAY_MS)),

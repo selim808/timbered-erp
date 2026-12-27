@@ -55,3 +55,10 @@ export function buildWaMessage(
   }
   return parts.join(`\n${WA_SEPARATOR}\n`);
 }
+
+/** Public link to an order's guarantee certificate (see app/g/[code]). Browser only. */
+export function certUrl(code: string | undefined): string | undefined {
+  if (!code) return undefined;
+  const base = process.env.NEXT_PUBLIC_SITE_URL || window.location.origin;
+  return `${base}/g/${code}`;
+}
