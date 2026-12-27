@@ -40,6 +40,7 @@ const AFTER_SALES_GROUP = 'After-Sales';
 const FOLLOWUP_PHASE    = 'Follow-up';
 // Where a Follow-up order goes once its WhatsApp is confirmed sent.
 const FOLLOWUP_SENT_PHASE = 'Follow-up Sent';
+const RETENTION_SENT_PHASE = 'Retention Sent';
 // Cancelled orders are a read-only feed, not a phase items get moved into, so
 // the tab sits beside Follow-up without a row in the phases table.
 const CANCELLED_TAB     = 'Cancelled';
@@ -134,6 +135,16 @@ export default function PhaseGroupPage() {
   // ── Tapping WA on a Follow-up order moves its items to Follow-up Sent ──
   function askSent(o: PipelineOrder) {
     if (feed === 'completed') void markSent(o);
+    else if (feed === 'cancelled') void markRetentionSent(o);
+  }
+  // Cancelled tab: the order stays listed; its items show Retention Sent.
+  async function markRetentionSent(o: PipelineOrder) {
+    let ok = true;
+    for (const li of o.lineItems) {
+      if (li.phase === RETENTION_SENT_PHASE) continue;
+      if (!(await handlePhaseChange(o.id, li.id, RETENTION_SENT_PHASE))) ok = false;
+    }
+    if (ok) showToast(`#${o.number} → ${RETENTION_SENT_PHASE}`);
   }
   async function markSent(o: PipelineOrder) {
     let ok = true;

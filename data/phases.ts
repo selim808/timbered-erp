@@ -67,6 +67,8 @@ export const PREDEFINED_PHASES: Phase[] = [
   { id: 'ab31319d-cbca-4d5d-a541-17cbf378dccf', phase_group_id: '81dc779b-aa59-482e-9600-bcdb403c9f62', name: "Fully Delivered", sort_order: 80 },
 
   // After-sales
+  { id: '599292d8-5194-4912-b5db-bf68906eb1ac', phase_group_id: 'bf8682d2-c37e-4de2-8b7b-6180b7a2c78e', name: "Follow-up Sent", sort_order: 5 },
+  { id: 'b68714ce-ff2a-4d07-905f-130b1719c299', phase_group_id: 'bf8682d2-c37e-4de2-8b7b-6180b7a2c78e', name: "Retention Sent", sort_order: 6 },
   { id: '5baf9f77-3b98-4081-b1e1-247009f88fb8', phase_group_id: 'bf8682d2-c37e-4de2-8b7b-6180b7a2c78e', name: "Return Requested", sort_order: 10 },
   { id: 'b1024b7f-610d-48e3-8541-79a12344b481', phase_group_id: 'bf8682d2-c37e-4de2-8b7b-6180b7a2c78e', name: "Maintenance Requested", sort_order: 20 },
   { id: '652bc42c-c3b2-40b7-90e9-b93194267099', phase_group_id: 'bf8682d2-c37e-4de2-8b7b-6180b7a2c78e', name: "Replacement Requested", sort_order: 30 },
